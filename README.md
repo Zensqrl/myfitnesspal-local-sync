@@ -127,7 +127,7 @@ Use the same `--from 'mfp-mcp[autorefresh]'` form in your client configuration.
 
 | Tool | What it does |
 | --- | --- |
-| `fitness_get_day` | Nutrition totals, diary entries, MFP daily note, and feel note for one day |
+| `fitness_get_day` | Nutrition totals, diary entries, MFP daily note, and feel note for one day; supports `force_refresh` |
 | `fitness_search_food` | Candidate matches with brand, calories, macros, serving, and IDs |
 | `fitness_log_food` | Log a food to the real diary (top match or exact search candidate) |
 | `fitness_delete_food` | Remove a diary entry by name match |
@@ -137,7 +137,7 @@ Use the same `--from 'mfp-mcp[autorefresh]'` form in your client configuration.
 | `fitness_get_note` | Read the MyFitnessPal daily diary note |
 | `fitness_log_note` | Write that daily note (replace or append) |
 | `fitness_log_feel` | Save a subjective local-only note |
-| `fitness_get_trends` | One metric over a date range: weight, calories_in, protein, carbs, fat |
+| `fitness_get_trends` | One metric over a date range: weight, calories_in, protein, carbs, fat; supports `force_refresh` |
 | `fitness_bulk_export` | Export a whole date range for analysis |
 
 For high-accuracy logging, call `fitness_search_food("greek yogurt")`, then
@@ -165,10 +165,15 @@ range is exactly 30 calendar days including today. `fitness_get_day` refreshes
 only the day requested. Trend requests evaluate their explicit inclusive
 `start`/`end` range; if omitted, the default is the last 30 days ending today.
 
-Today is refreshed live. Complete historical nutrition/diary, note, and
-measurement components are reused for up to 24 hours. Their completion is
+By default, complete nutrition/diary, note, and measurement components are
+reused for up to 60 minutes for today, 2 hours for dates 1-2 days ago, and 24
+hours for dates 3-7 days ago. Complete data older than 7 days is reused
+indefinitely. Missing or incomplete data is fetched regardless of age, and a
+component becomes stale at the exact TTL boundary. Component completion is
 tracked separately, but a stale diary/nutrition or note component refreshes
-that day's nutrition/diary and note fetches together.
+that day's nutrition/diary and note fetches together. Pass
+`force_refresh=true` to `fitness_get_day` or `fitness_get_trends` to bypass
+these rules and fetch the requested dates from MyFitnessPal.
 `fitness_bulk_export(sync_first=true)` forces every day in its explicit
 inclusive range to refresh; leaving `sync_first` false exports only what is
 already cached.
@@ -208,6 +213,11 @@ behind a VPN, authenticated reverse proxy, or OAuth-aware MCP gateway.
 | `MFP_IMPERSONATE` | curl_cffi browser fingerprint; try `chrome124` for some 403s | `chrome` |
 | `MFP_REQUEST_TIMEOUT` | Finite per-request HTTP timeout in seconds, greater than 0 and at most 300 | `30` |
 | `MFP_SYNC_DAYS` | Default gap-fill lookback in days | `30` |
+| `MFP_CACHE_TODAY_TTL_MINUTES` | Cache TTL for today; `0` always refreshes | `60` |
+| `MFP_CACHE_RECENT_DAYS` | Last age in days covered by the recent TTL | `2` |
+| `MFP_CACHE_RECENT_TTL_HOURS` | Cache TTL for dates 1 through `MFP_CACHE_RECENT_DAYS` days ago; `0` always refreshes | `2` |
+| `MFP_CACHE_AUTO_REFRESH_DAYS` | Last age in days that expires automatically | `7` |
+| `MFP_CACHE_HISTORICAL_TTL_HOURS` | Cache TTL after the recent window through `MFP_CACHE_AUTO_REFRESH_DAYS`; `0` always refreshes | `24` |
 | `MFP_MCP_DATA_DIR` | Root for local SQLite caches and browser profiles | platform data directory |
 
 When `MFP_MCP_DATA_DIR` points to a directory you chose, the server does not

@@ -1,6 +1,9 @@
 import hashlib
+import math
 import os
 import subprocess
+from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import platformdirs
@@ -9,6 +12,20 @@ APP_NAME = "myfitnesspal-mcp"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_SYNC_DAYS = 30
 MAX_SYNC_DAYS = 3650
+DEFAULT_CACHE_TODAY_TTL_MINUTES = 60.0
+DEFAULT_CACHE_RECENT_DAYS = 2
+DEFAULT_CACHE_RECENT_TTL_HOURS = 2.0
+DEFAULT_CACHE_AUTO_REFRESH_DAYS = 7
+DEFAULT_CACHE_HISTORICAL_TTL_HOURS = 24.0
+
+
+@dataclass(frozen=True)
+class CachePolicy:
+    today_ttl: timedelta
+    recent_days: int
+    recent_ttl: timedelta
+    auto_refresh_days: int
+    historical_ttl: timedelta
 
 
 def _restrict_owned_directory(path: Path) -> None:
@@ -115,3 +132,61 @@ def sync_days() -> int:
     if not 1 <= value <= MAX_SYNC_DAYS:
         raise ValueError(f"MFP_SYNC_DAYS must be between 1 and {MAX_SYNC_DAYS}")
     return value
+
+
+def _nonnegative_number(name: str, default: float) -> float:
+    raw = os.environ.get(name, str(default))
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a number") from exc
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be a finite nonnegative number")
+    return value
+
+
+def _cache_days(name: str, default: int) -> int:
+    raw = os.environ.get(name, str(default))
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer") from exc
+    if not 1 <= value <= MAX_SYNC_DAYS:
+        raise ValueError(f"{name} must be between 1 and {MAX_SYNC_DAYS}")
+    return value
+
+
+def _cache_duration(name: str, default: float, *, minutes: bool = False) -> timedelta:
+    value = _nonnegative_number(name, default)
+    try:
+        return timedelta(minutes=value) if minutes else timedelta(hours=value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} is too large") from exc
+
+
+def cache_policy() -> CachePolicy:
+    recent_days = _cache_days("MFP_CACHE_RECENT_DAYS", DEFAULT_CACHE_RECENT_DAYS)
+    auto_refresh_days = _cache_days(
+        "MFP_CACHE_AUTO_REFRESH_DAYS", DEFAULT_CACHE_AUTO_REFRESH_DAYS
+    )
+    if recent_days > auto_refresh_days:
+        raise ValueError(
+            "MFP_CACHE_AUTO_REFRESH_DAYS must be greater than or equal to "
+            "MFP_CACHE_RECENT_DAYS"
+        )
+    return CachePolicy(
+        today_ttl=_cache_duration(
+            "MFP_CACHE_TODAY_TTL_MINUTES",
+            DEFAULT_CACHE_TODAY_TTL_MINUTES,
+            minutes=True,
+        ),
+        recent_days=recent_days,
+        recent_ttl=_cache_duration(
+            "MFP_CACHE_RECENT_TTL_HOURS", DEFAULT_CACHE_RECENT_TTL_HOURS
+        ),
+        auto_refresh_days=auto_refresh_days,
+        historical_ttl=_cache_duration(
+            "MFP_CACHE_HISTORICAL_TTL_HOURS",
+            DEFAULT_CACHE_HISTORICAL_TTL_HOURS,
+        ),
+    )

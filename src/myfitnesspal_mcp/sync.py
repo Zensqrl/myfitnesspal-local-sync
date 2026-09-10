@@ -38,35 +38,42 @@ def first_number(values: dict, *keys) -> float | None:
     return None
 
 
-HISTORICAL_TTL = timedelta(hours=24)
-
-
-def days_to_fetch(cached: set[str], lookback: int, today: date) -> list[date]:
-    """Today is always refetched because the diary is live; past days only when
-    the cache has no row for them."""
-    past = (today - timedelta(days=offset) for offset in range(1, lookback))
-    return [today] + [day for day in past if day.isoformat() not in cached]
-
-
 def inclusive_days(start: date, end: date) -> list[date]:
     if end < start:
         raise ValueError("end must be on or after start")
     return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
 
 
+def cache_ttl(day: date, today: date, policy: config.CachePolicy) -> timedelta | None:
+    age_days = (today - day).days
+    if age_days <= 0:
+        return policy.today_ttl
+    if age_days <= policy.recent_days:
+        return policy.recent_ttl
+    if age_days <= policy.auto_refresh_days:
+        return policy.historical_ttl
+    return None
+
+
 def _is_fresh_complete(
-    store: Store, day: date, component: str, now: datetime
+    store: Store,
+    day: date,
+    component: str,
+    now: datetime,
+    ttl: timedelta | None,
 ) -> bool:
     status = store.component_status(day.isoformat(), component)
     if status is None or not status["complete"]:
         return False
+    if ttl is None:
+        return True
     try:
         fetched = datetime.fromisoformat(status["fetched_at"])
         if fetched.tzinfo is None:
             fetched = fetched.replace(tzinfo=timezone.utc)
     except (TypeError, ValueError):
         return False
-    return now - fetched <= HISTORICAL_TTL
+    return now - fetched < ttl
 
 
 def macros(totals: dict) -> dict:
@@ -122,7 +129,9 @@ def poll(
     *,
     start: date | None = None,
     end: date | None = None,
+    now: datetime | None = None,
 ) -> list[str]:
+    now = now or datetime.now(timezone.utc)
     today = today or date.today()
     if (start is None) != (end is None):
         raise ValueError("start and end must be supplied together")
@@ -132,13 +141,19 @@ def poll(
             raise ValueError("days must be at least 1")
         start, end = today - timedelta(days=lookback - 1), today
     requested = inclusive_days(start, end)
-    now = datetime.now(timezone.utc)
+    policy = config.cache_policy()
+
+    def fresh(day: date, component: str) -> bool:
+        return _is_fresh_complete(
+            store, day, component, now, cache_ttl(day, today, policy)
+        )
+
     fetch_days = [
-        day for day in requested
+        day
+        for day in requested
         if force
-        or day == today
-        or not _is_fresh_complete(store, day, "nutrition_diary", now)
-        or not _is_fresh_complete(store, day, "note", now)
+        or not fresh(day, "nutrition_diary")
+        or not fresh(day, "note")
     ]
     warnings: list[str] = []
     for day in fetch_days:
@@ -153,9 +168,8 @@ def poll(
             # Preserve cached content but record that this component must retry.
             store.mark_component(day.isoformat(), "nutrition_diary", complete=False)
 
-    measurements_due = force or today in requested or any(
-        not _is_fresh_complete(store, day, "measurements", now)
-        for day in requested
+    measurements_due = force or any(
+        not fresh(day, "measurements") for day in requested
     )
     try:
         if not measurements_due:

@@ -241,5 +241,54 @@ def test_get_day_syncs_requested_day_once_including_measurements(local_store, mo
 
     monkeypatch.setattr(server.sync, "poll", poll)
     result = asyncio.run(server.fitness_get_day("2026-07-08"))
-    assert calls == [{"start": server.parse_day("2026-07-08"), "end": server.parse_day("2026-07-08")}]
+    assert calls == [{
+        "start": server.parse_day("2026-07-08"),
+        "end": server.parse_day("2026-07-08"),
+        "force": False,
+    }]
     assert result["nutrition"]["weight"] == 175.0
+
+
+def test_get_day_forwards_force_refresh(local_store, monkeypatch):
+    class Client:
+        effective_username = "test-user"
+
+    monkeypatch.setattr(server, "_store_account", server.config.account_key("test-user"))
+    monkeypatch.setattr(server.mfp_client, "get_client", lambda: Client())
+    calls = []
+    monkeypatch.setattr(
+        server.sync, "poll", lambda store, client, **kwargs: calls.append(kwargs) or []
+    )
+
+    asyncio.run(server.fitness_get_day("2026-07-08", force_refresh=True))
+
+    assert calls == [{
+        "start": server.parse_day("2026-07-08"),
+        "end": server.parse_day("2026-07-08"),
+        "force": True,
+    }]
+
+
+def test_get_trends_forwards_force_refresh(local_store, monkeypatch):
+    class Client:
+        effective_username = "test-user"
+
+    monkeypatch.setattr(server, "_store_account", server.config.account_key("test-user"))
+    monkeypatch.setattr(server.mfp_client, "get_client", lambda: Client())
+    calls = []
+    monkeypatch.setattr(
+        server.sync, "poll", lambda store, client, **kwargs: calls.append(kwargs) or []
+    )
+
+    asyncio.run(server.fitness_get_trends(
+        "protein",
+        start="2026-07-01",
+        end="2026-07-08",
+        force_refresh=True,
+    ))
+
+    assert calls == [{
+        "start": server.parse_day("2026-07-01"),
+        "end": server.parse_day("2026-07-08"),
+        "force": True,
+    }]

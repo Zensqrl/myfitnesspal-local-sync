@@ -140,16 +140,23 @@ async def _write_result(
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
-async def fitness_get_day(date: str | None = None, ctx: Context = None) -> dict:
+async def fitness_get_day(
+    date: str | None = None,
+    force_refresh: bool = False,
+    ctx: Context = None,
+) -> dict:
     """Nutrition summary, diary entries, the MyFitnessPal daily note, and the
     local feel note for a day.
 
-    date: YYYY-MM-DD (default: today).
+    date: YYYY-MM-DD (default: today). force_refresh: bypass the cache and
+    fetch the day from MyFitnessPal.
     """
     day = parse_day(date)
 
     def op(store, client):
-        warnings = sync.poll(store, client, start=day, end=day)
+        warnings = sync.poll(
+            store, client, start=day, end=day, force=force_refresh
+        )
         result = store.day_record(day.isoformat())
         if warnings:
             result["warnings"] = warnings
@@ -383,19 +390,26 @@ def fitness_log_feel(
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
 async def fitness_get_trends(
-    metric: str, start: str | None = None, end: str | None = None, ctx: Context = None
+    metric: str,
+    start: str | None = None,
+    end: str | None = None,
+    force_refresh: bool = False,
+    ctx: Context = None,
 ) -> dict:
     """A single metric over a date range, for charts/analysis.
 
     metric: weight | calories_in | protein | carbs | fat.
     start/end: YYYY-MM-DD (default: last 30 days).
+    force_refresh: bypass the cache for the full requested range.
     Returns {metric, points: [{day, value}, ...]} with nulls omitted.
     """
     trend_column(metric)
     start_day, end_day = parse_range(start, end)
 
     def op(store, client):
-        warnings = sync.poll(store, client, start=start_day, end=end_day)
+        warnings = sync.poll(
+            store, client, start=start_day, end=end_day, force=force_refresh
+        )
         result = {
             "metric": metric,
             "points": store.trend(metric, start_day.isoformat(), end_day.isoformat()),

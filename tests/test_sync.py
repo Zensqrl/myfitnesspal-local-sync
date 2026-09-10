@@ -3,26 +3,53 @@ import datetime
 import pytest
 from myfitnesspal.exceptions import MyfitnesspalLoginError
 
-from myfitnesspal_mcp import sync
+from myfitnesspal_mcp import config, sync
 
 TODAY = datetime.date(2026, 7, 8)
+NOW = datetime.datetime(2026, 7, 8, 12, tzinfo=datetime.timezone.utc)
+CACHE_ENV_VARS = (
+    "MFP_CACHE_TODAY_TTL_MINUTES",
+    "MFP_CACHE_RECENT_DAYS",
+    "MFP_CACHE_RECENT_TTL_HOURS",
+    "MFP_CACHE_AUTO_REFRESH_DAYS",
+    "MFP_CACHE_HISTORICAL_TTL_HOURS",
+)
 
 
-def test_days_to_fetch_gaps_only():
-    existing = {"2026-07-07", "2026-07-05"}
-    days = sync.days_to_fetch(existing, lookback=4, today=TODAY)
-    assert days == [TODAY, datetime.date(2026, 7, 6)]
+@pytest.fixture(autouse=True)
+def default_cache_policy(monkeypatch):
+    for name in CACHE_ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
 
 
-def test_days_to_fetch_always_includes_today():
-    days = sync.days_to_fetch({TODAY.isoformat()}, lookback=1, today=TODAY)
-    assert days == [TODAY]
+def mark_complete(store, day, fetched_at):
+    for component in ("nutrition_diary", "note", "measurements"):
+        store.mark_component(
+            day.isoformat(), component, complete=True, fetched_at=fetched_at
+        )
 
 
 def test_first_number_prefers_first_present_key():
     assert sync.first_number({"carbohydrates": 10}, "carbohydrates", "carbs") == 10.0
     assert sync.first_number({"carbs": 5}, "carbohydrates", "carbs") == 5.0
     assert sync.first_number({}, "carbohydrates", "carbs") is None
+
+
+@pytest.mark.parametrize(
+    ("age_days", "expected"),
+    [
+        (0, datetime.timedelta(hours=1)),
+        (1, datetime.timedelta(hours=2)),
+        (2, datetime.timedelta(hours=2)),
+        (3, datetime.timedelta(hours=24)),
+        (7, datetime.timedelta(hours=24)),
+        (8, None),
+        (-1, datetime.timedelta(hours=1)),
+    ],
+)
+def test_cache_ttl_scales_with_day_age(age_days, expected):
+    day = TODAY - datetime.timedelta(days=age_days)
+    assert sync.cache_ttl(day, TODAY, config.cache_policy()) == expected
 
 
 class FakeEntry:
@@ -118,6 +145,166 @@ def test_poll_fetches_today_once_each_call(store, monkeypatch):
     assert client.fetched == [TODAY, TODAY]
 
 
+@pytest.mark.parametrize(
+    ("age_days", "elapsed", "expected_fetch"),
+    [
+        (0, datetime.timedelta(minutes=59), False),
+        (0, datetime.timedelta(minutes=60), True),
+        (1, datetime.timedelta(minutes=119), False),
+        (1, datetime.timedelta(hours=2), True),
+        (2, datetime.timedelta(minutes=119), False),
+        (2, datetime.timedelta(hours=2), True),
+        (3, datetime.timedelta(hours=23, minutes=59), False),
+        (3, datetime.timedelta(hours=24), True),
+        (7, datetime.timedelta(hours=23, minutes=59), False),
+        (7, datetime.timedelta(hours=24), True),
+        (8, datetime.timedelta(days=365), False),
+    ],
+)
+def test_poll_uses_adaptive_ttl_boundaries(store, age_days, elapsed, expected_fetch):
+    day = TODAY - datetime.timedelta(days=age_days)
+    mark_complete(store, day, NOW - elapsed)
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+
+    assert client.fetched == ([day] if expected_fetch else [])
+
+
+def test_zero_ttl_always_refreshes(store, monkeypatch):
+    monkeypatch.setenv("MFP_CACHE_TODAY_TTL_MINUTES", "0")
+    mark_complete(store, TODAY, NOW)
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=TODAY, end=TODAY, today=TODAY, now=NOW)
+
+    assert client.fetched == [TODAY]
+
+
+def test_custom_policy_changes_age_buckets(store, monkeypatch):
+    monkeypatch.setenv("MFP_CACHE_RECENT_DAYS", "3")
+    monkeypatch.setenv("MFP_CACHE_RECENT_TTL_HOURS", "4")
+    monkeypatch.setenv("MFP_CACHE_AUTO_REFRESH_DAYS", "5")
+    monkeypatch.setenv("MFP_CACHE_HISTORICAL_TTL_HOURS", "8")
+    recent_day = TODAY - datetime.timedelta(days=3)
+    historical_day = TODAY - datetime.timedelta(days=4)
+    fresh_historical_day = TODAY - datetime.timedelta(days=5)
+    archived_day = TODAY - datetime.timedelta(days=6)
+    mark_complete(store, recent_day, NOW - datetime.timedelta(hours=5))
+    mark_complete(store, historical_day, NOW - datetime.timedelta(hours=9))
+    mark_complete(store, fresh_historical_day, NOW - datetime.timedelta(hours=5))
+    mark_complete(store, archived_day, NOW - datetime.timedelta(days=365))
+    client = FakeSyncClient()
+
+    sync.poll(
+        store,
+        client,
+        start=archived_day,
+        end=recent_day,
+        today=TODAY,
+        now=NOW,
+    )
+
+    assert client.fetched == [historical_day, recent_day]
+
+
+def test_complete_archived_day_is_indefinite_but_incomplete_day_fetches(store):
+    day = TODAY - datetime.timedelta(days=8)
+    mark_complete(store, day, NOW - datetime.timedelta(days=365))
+    store.mark_component(day.isoformat(), "note", complete=False, fetched_at=NOW)
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+    assert client.fetched == [day]
+
+    client.fetched.clear()
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+    assert client.fetched == []
+
+
+def test_missing_archived_day_fetches_once(store):
+    day = TODAY - datetime.timedelta(days=8)
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+    assert client.fetched == [day]
+
+    client.fetched.clear()
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+    assert client.fetched == []
+
+
+def test_force_refresh_bypasses_indefinite_archive_cache(store):
+    day = TODAY - datetime.timedelta(days=8)
+    mark_complete(store, day, NOW - datetime.timedelta(days=365))
+    client = FakeSyncClient()
+
+    sync.poll(
+        store,
+        client,
+        start=day,
+        end=day,
+        today=TODAY,
+        now=NOW,
+        force=True,
+    )
+
+    assert client.fetched == [day]
+
+
+def test_poll_mixed_range_fetches_only_due_diary_days(store):
+    start = TODAY - datetime.timedelta(days=8)
+    for age_days in range(9):
+        day = TODAY - datetime.timedelta(days=age_days)
+        if age_days == 7:
+            elapsed = datetime.timedelta(hours=24)
+        elif age_days >= 3:
+            elapsed = datetime.timedelta(hours=23)
+        elif age_days >= 1:
+            elapsed = datetime.timedelta(hours=1)
+        else:
+            elapsed = datetime.timedelta(minutes=30)
+        mark_complete(store, day, NOW - elapsed)
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=start, end=TODAY, today=TODAY, now=NOW)
+
+    assert client.fetched == [TODAY - datetime.timedelta(days=7)]
+
+
+def test_stale_note_refreshes_the_coupled_day(store):
+    day = TODAY - datetime.timedelta(days=1)
+    mark_complete(store, day, NOW - datetime.timedelta(hours=1))
+    store.mark_component(
+        day.isoformat(),
+        "note",
+        complete=True,
+        fetched_at=NOW - datetime.timedelta(hours=2),
+    )
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+
+    assert client.fetched == [day]
+
+
+def test_stale_measurements_refresh_without_refetching_diary(store):
+    day = TODAY - datetime.timedelta(days=1)
+    mark_complete(store, day, NOW - datetime.timedelta(hours=1))
+    store.mark_component(
+        day.isoformat(),
+        "measurements",
+        complete=True,
+        fetched_at=NOW - datetime.timedelta(hours=2),
+    )
+    client = FakeSyncClient()
+
+    sync.poll(store, client, start=day, end=day, today=TODAY, now=NOW)
+
+    assert client.fetched == []
+    assert client.measurements_earliest == day
+
+
 def test_poll_records_weights(store):
     client = FakeSyncClient()
     client.weights = {TODAY: 80.0, TODAY - datetime.timedelta(days=400): 90.0}
@@ -126,11 +313,7 @@ def test_poll_records_weights(store):
 
 
 def test_poll_backfills_weight_for_already_cached_day(store):
-    """A weigh-in lands on a day whose nutrition is already cached.
-
-    Such a day is absent from `days_to_fetch`, so keying the measurement query
-    off the fetched days would strand the weight permanently.
-    """
+    """A weigh-in can land on a day whose nutrition is already cached."""
     window_start = TODAY - datetime.timedelta(days=2)
     yesterday = TODAY - datetime.timedelta(days=1)
     for day in (window_start, yesterday):

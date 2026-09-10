@@ -21,7 +21,7 @@ endpoints can change without notice.
 - `src/myfitnesspal_mcp/mfp_client.py`: cookie-backed client construction,
   Cloudflare-compatible HTTP session, client caching, and auth-error detection.
 - `src/myfitnesspal_mcp/sync.py`: component-aware diary cache synchronization,
-  including explicit date ranges and a 24-hour historical-component TTL.
+  including explicit date ranges and configurable age-based component TTLs.
 - `src/myfitnesspal_mcp/store.py`: SQLite schema, persistence/query methods,
   and cache-account binding safeguards.
 - `src/myfitnesspal_mcp/auth.py`: cookie parsing, validation, and local storage.
@@ -35,7 +35,7 @@ endpoints can change without notice.
 
 ## Development workflow
 
-Use Python 3.10 or newer and `uv` from the repository root.
+Use Python 3.10 through 3.13 and `uv` from the repository root.
 
 ```bash
 uv sync --extra autorefresh
@@ -75,11 +75,13 @@ non-obvious interfaces, small functions, and descriptive pytest test names.
   Auth-shaped errors must propagate to the refresh layer; expected sync
   failures may be logged and skipped by `tolerating_failures()`.
 - Preserve cache behavior: the default window is exactly 30 calendar days
-  including today; today is re-fetched; historical nutrition/diary, note, and
-  measurement components are fresh for 24 hours when complete. Explicit-range
-  reads must evaluate every requested day rather than falling back to a
-  lookback window. `fitness_bulk_export(sync_first=True)` deliberately forces
-  that whole range to refresh.
+  including today. Complete nutrition/diary, note, and measurement components
+  default to TTLs of 60 minutes for today, 2 hours for dates 1-2 days ago, and
+  24 hours for dates 3-7 days ago; complete older data is reused indefinitely,
+  while missing or incomplete data is fetched. Explicit-range reads must
+  evaluate every requested day rather than falling back to a lookback window.
+  Explicit force-refresh options bypass TTLs, and
+  `fitness_bulk_export(sync_first=True)` deliberately forces its whole range.
 - Keep cache data account-safe. Never silently claim a legacy unbound cache or
   overwrite a different account's cache. The explicit
   `mfp-mcp migrate-cache --username NAME` path copies the legacy cache into the
