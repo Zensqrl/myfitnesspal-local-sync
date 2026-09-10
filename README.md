@@ -19,7 +19,7 @@ Published on PyPI as [`mfp-mcp`](https://pypi.org/project/mfp-mcp/).
 1. Connect your account once by pasting its session cookie:
 
    ```bash
-   uvx mfp-mcp auth
+   uvx --python 3.13 mfp-mcp auth
    ```
 
 2. Add the server to your client.
@@ -27,7 +27,7 @@ Published on PyPI as [`mfp-mcp`](https://pypi.org/project/mfp-mcp/).
    **Claude Code**
 
    ```bash
-   claude mcp add myfitnesspal -- uvx mfp-mcp
+   claude mcp add myfitnesspal -- uvx --python 3.13 mfp-mcp
    ```
 
    **Claude Desktop** (`claude_desktop_config.json`)
@@ -37,7 +37,31 @@ Published on PyPI as [`mfp-mcp`](https://pypi.org/project/mfp-mcp/).
      "mcpServers": {
        "myfitnesspal": {
          "command": "uvx",
-         "args": ["mfp-mcp"]
+         "args": ["--python", "3.13", "mfp-mcp"]
+       }
+     }
+   }
+   ```
+
+   **Codex CLI** (`~/.codex/config.toml`)
+
+   ```toml
+   [mcp_servers.myfitnesspal]
+   command = "uvx"
+   args = ["--python", "3.13", "mfp-mcp"]
+   ```
+
+   Restart Codex after saving the configuration.
+
+   **GitHub Copilot CLI** (`~/.copilot/mcp-config.json`)
+
+   ```json
+   {
+     "mcpServers": {
+       "myfitnesspal": {
+         "type": "local",
+         "command": "uvx",
+         "args": ["--python", "3.13", "mfp-mcp"]
        }
      }
    }
