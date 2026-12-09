@@ -32,6 +32,17 @@ revision and image inventory for recovery. Do not substitute
 `scripts/migrate-deployment.sh`'s legacy-container rollback trap for this
 procedure: it applies only while migrating the old `mfp-mcp` container.
 
+An approved app rollout can use `backup.sh --leave-writers-stopped` when
+both writers are running. A successful copy holds app and browser stopped
+through the checkpoint. A failed copy still attempts to restart the
+original services. Use `labtop-state-checkpoint.sh stage CHECKPOINT` while
+both writers are stopped to retain the exact original app and browser
+directories and install verified copies on their existing binds.
+`labtop-state-checkpoint.sh restore CHECKPOINT` puts the retained originals
+back and quarantines candidate state. The Caddy container continues running.
+Its archived files are a supplementary recovery copy. A whole-stack Caddy
+restore requires its own consistent checkpoint and approval.
+
 ## Before a production restore
 
 1. Obtain an approved maintenance window and record its expiry. Confirm

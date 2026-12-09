@@ -3,6 +3,11 @@
 set -euo pipefail
 umask 077
 ROOT=/opt/myfitnesspal-mcp
+leave_writers_stopped=false
+case "${1-}" in
+  --leave-writers-stopped) leave_writers_stopped=true; shift ;;
+esac
+[[ $# -eq 0 ]] || { echo 'Usage: backup.sh [--leave-writers-stopped]' >&2; exit 2; }
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo.' >&2; exit 1; }
 cd "$ROOT/app"
 compose=(docker compose --env-file "$ROOT/config/deployment.env" -f deploy/compose.yaml)
@@ -10,6 +15,10 @@ app_container=$("${compose[@]}" ps --status running -q app) || { echo 'Could not
 [[ -n $app_container && $app_container != *$'\n'* ]] || { echo 'Exactly one app container must be running before backup.' >&2; exit 1; }
 browser_container=$("${compose[@]}" ps --status running -q browser) || { echo 'Could not inspect browser state.' >&2; exit 1; }
 [[ $browser_container != *$'\n'* ]] || { echo 'Unexpected browser container count.' >&2; exit 1; }
+if "$leave_writers_stopped" && [[ -z $browser_container ]]; then
+  echo 'Rollout backup requires both the app and browser to be running.' >&2
+  exit 1
+fi
 running_services=(app)
 if [[ -n $browser_container ]]; then
   running_services+=(browser)
@@ -20,6 +29,9 @@ mkdir -m 0700 "$backup"
 restore_running_services() {
   result=$?
   trap - EXIT
+  if "$leave_writers_stopped" && [[ $result -eq 0 ]]; then
+    exit 0
+  fi
   if ! "${compose[@]}" start "${running_services[@]}" >/dev/null; then
     echo 'Backup cleanup failed to restart the previously running services.' >&2
     exit 1

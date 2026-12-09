@@ -12,6 +12,7 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 
 - The reconnect form puts the profile username, masked token and import action together. The desktop import and embedded browser controls passed synthetic Chromium checks.
 - The Labtop sync worker adapts [upstream session renewal](https://github.com/Mason-Levyy/myfitnesspal-mcp/pull/50). It captures eligible cookies reissued during account validation and periodically attempts renewal for the bound principal. It keeps saved credentials on unconfirmed renewal, rejects a superseded credential snapshot and reports the result in setup. These changes are local candidate source.
+- The recovered backup passed a disposable app, Playwright and Caddy restore and state rollback. The approved rollout can hold both writers stopped after the private backup, retain their exact original state and run the candidate against verified copies. See the [backup and restore runbook](docs/backup-restore.md).
 - Current Labtop image provenance, missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). Live automatic renewal and post-restart persistence require an approved rollout.
 
 ## September delivery evidence
@@ -29,7 +30,7 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 - Setup archive utilities: historical backfill through today, inclusive date-range sync, complete-cache skipping, explicit force refresh, progress and cooperative cancellation, plus rich and raw cached-day views. Incomplete upstream nutrition cannot replace a valid cached day.
 - Principal-bound diary username correction without renaming credentials/archive identity. Account mismatch fails closed.
 - Codex Nutrition Test reads through HA MCP; all eight previous views preserved. Header/encoding defects fixed; live PASS user-confirmed.
-- Gateway recovered from boot/network race; persistent recovery service/timer and installer implemented, but installation/reboot verification not confirmed.
+- The Labtop inventory confirmed the installed, active recovery timer and container recovery after boot. An end-to-end post-boot session and archive check remains open.
 
 ## HA / API / data contract
 
@@ -37,15 +38,15 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 - Web tools: fitness_get_day(day?: YYYY-MM-DD), fitness_connection_status(), fitness_sync_today().
 - Day response: cache status, data.nutrition.nutrients/goals, diary date, retrieved_at, stale and refresh_queued. Queue acceptance is not completion; missing data is not zero.
 - Verified fields: calorie totals/targets (kcal), protein/carbohydrate/fat totals/targets (g), HA-local date and source freshness. Units are declared archive mappings. PASS requires current-day/non-stale data with source timestamp within 15 minutes.
-- No native nutrition sensors required or created. dashboard-codex/nutrition-test uses HA's authenticated per-API MCP route and requires an administrator. Non-admin consumption needs separate design/authorization.
+- The Huzband Dashboard's Nutrition Test uses HA's authenticated per-API MCP route and requires an administrator. Non-admin consumption needs separate design and authorization.
 
 ## Remaining coding, testing and deployment
 
-1. After reconnecting MyFitnessPal, live-test a small cached range (skip), a small forced range, backfill progress/cancellation, and both viewer tabs; confirm the deployed UI from desktop and mobile.
-2. Confirm/install scripted boot recovery, then test an agreed reboot: setup access, HA reads, credentials, archive and diary routing must survive.
+1. After the approved rollout, live-test a small cached range (skip), a small forced range, backfill progress/cancellation, and both viewer tabs. Confirm the deployed UI from desktop and mobile.
+2. Verify the saved session, archive and diary route after the next agreed recovery test.
 3. Test token renewal/expiry and reconnect end to end, including live import/lease cleanup. Verify scheduled refresh across a day boundary and recovery from stale/error states.
-4. Make diary-username correction available through setup rather than requiring the repair script; clarify administrator versus MyFitnessPal credentials and continue general setup polish.
-5. Merge/push the feature after acceptance, verify backup/restore procedure and establish a traceable release/tag if publishing is later desired.
+4. Validate setup diary-username correction on the approved candidate.
+5. Take and verify the protected Labtop backup before the app-only rollout. Publish the feature after acceptance and separate authorization.
 
 ## Deferred / optional
 
@@ -54,8 +55,7 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 
 ## Actions needed from user
 
-- Renew the MyFitnessPal session through the setup page before live historical-sync acceptance; do not send the token in chat.
-- Confirm whether boot-recovery installation was completed; otherwise run scripts/install-boot-recovery.ps1 when ready for its sudo prompt, and agree a reboot test window.
+- Review the exact Labtop backup, app replacement, rollback sequence and maintenance duration before approving execution.
 
 ## Maintenance
 

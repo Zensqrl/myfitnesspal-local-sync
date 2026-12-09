@@ -16,6 +16,9 @@ The setup page's **Sync today** requests a fresh fetch rather than reusing the 1
 
 For an app-only Ubuntu update after transferring source into `/opt/myfitnesspal-mcp/app`, run `scripts/update-app.py` with Python 3. It rebuilds/recreates only the app and rolls back the image if health verification fails; browser/gateway and persistent mounts are retained.
 
+For a pinned rollout with private-state rollback, use the verified deployment
+inputs and follow the [backup and restore runbook](docs/backup-restore.md).
+
 ### Setup archive utilities
 
 The authenticated HTTPS setup page includes three local archive utilities:

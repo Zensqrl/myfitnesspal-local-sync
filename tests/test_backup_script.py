@@ -104,7 +104,7 @@ esac
     return fixture
 
 
-def execute(fixture: Path, **mock_settings: str) -> subprocess.CompletedProcess[str]:
+def execute(fixture: Path, *options: str, **mock_settings: str) -> subprocess.CompletedProcess[str]:
     if os.name == "nt":
         bash = Path(r"C:\Program Files\Git\bin\bash.exe")
     else:
@@ -115,7 +115,7 @@ def execute(fixture: Path, **mock_settings: str) -> subprocess.CompletedProcess[
     env["PATH"] = str(fixture / "mock-bin") + os.pathsep + env.get("PATH", "")
     env["MFP_FIXTURE_ROOT"] = shell_path(fixture)
     env.update(mock_settings)
-    return subprocess.run([str(bash), shell_path(fixture / "app" / "backup-fixture.sh")],
+    return subprocess.run([str(bash), shell_path(fixture / "app" / "backup-fixture.sh"), *options],
                           env=env, text=True, capture_output=True, timeout=30)
 
 
@@ -168,6 +168,25 @@ def test_backup_keeps_running_browser_running(tmp_path: Path) -> None:
     result = execute(fixture)
     assert result.returncode == 0, result.stderr
     assert state(fixture) == {"app": "1", "browser": "1"}
+
+
+def test_rollout_backup_holds_both_writers_only_on_success(tmp_path: Path) -> None:
+    success = prepare(tmp_path / "success", browser_running=True)
+    result = execute(success, "--leave-writers-stopped")
+    assert result.returncode == 0, result.stderr
+    assert state(success) == {"app": "0", "browser": "0"}
+    assert (restore(success) / "state" / "config" / "cookies.json").is_file()
+
+    failure = prepare(tmp_path / "failure", browser_running=True, corrupt_db=True)
+    assert execute(failure, "--leave-writers-stopped").returncode != 0
+    assert state(failure) == {"app": "1", "browser": "1"}
+
+
+def test_rollout_backup_requires_both_writers_running(tmp_path: Path) -> None:
+    fixture = prepare(tmp_path)
+    assert execute(fixture, "--leave-writers-stopped").returncode != 0
+    assert state(fixture) == {"app": "1", "browser": "0"}
+    assert not list((fixture / "backups").iterdir())
 
 
 def test_backup_accepts_absent_optional_diary_marker(tmp_path: Path) -> None:
