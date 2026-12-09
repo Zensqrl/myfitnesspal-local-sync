@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
-# Stop credential/browser writers for a consistent private backup; always restart.
+# Stop credential/browser writers for a consistent private backup; restore their prior running state.
 set -euo pipefail
 umask 077
 ROOT=/opt/myfitnesspal-mcp
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo.' >&2; exit 1; }
 cd "$ROOT/app"
 compose=(docker compose --env-file "$ROOT/config/deployment.env" -f deploy/compose.yaml)
-[[ $("${compose[@]}" ps --status running -q app | wc -l) -eq 1 ]] || { echo 'App must be running before backup.' >&2; exit 1; }
+app_container=$("${compose[@]}" ps --status running -q app) || { echo 'Could not inspect app state.' >&2; exit 1; }
+[[ -n $app_container && $app_container != *$'\n'* ]] || { echo 'Exactly one app container must be running before backup.' >&2; exit 1; }
+browser_container=$("${compose[@]}" ps --status running -q browser) || { echo 'Could not inspect browser state.' >&2; exit 1; }
+[[ $browser_container != *$'\n'* ]] || { echo 'Unexpected browser container count.' >&2; exit 1; }
+running_services=(app)
+if [[ -n $browser_container ]]; then
+  running_services+=(browser)
+fi
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 backup="$ROOT/backups/$stamp"
 mkdir -m 0700 "$backup"
-trap '"${compose[@]}" start app browser >/dev/null' EXIT
+restore_running_services() {
+  result=$?
+  trap - EXIT
+  if ! "${compose[@]}" start "${running_services[@]}" >/dev/null; then
+    echo 'Backup cleanup failed to restart the previously running services.' >&2
+    exit 1
+  fi
+  exit "$result"
+}
+trap restore_running_services EXIT
 "${compose[@]}" stop app browser
 python3 - "$ROOT/state/data" "$backup" <<'PY'
 import pathlib, shutil, sqlite3, sys
@@ -20,10 +36,11 @@ for db in source.rglob('*.db'):
     target.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db.resolve().as_uri() + '?mode=ro', uri=True) as old, sqlite3.connect(target) as new:
         old.backup(new)
-for identity in source.rglob('principal.sha256'):
-    target = dest / 'sqlite' / identity.relative_to(source)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(identity, target)
+for name in ('principal.sha256', 'diary-username.json'):
+    for marker in source.rglob(name):
+        target = dest / 'sqlite' / marker.relative_to(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(marker, target)
 PY
 tar -czf "$backup/private-state.tar.gz" -C "$ROOT" config secrets state/config state/browser state/gateway state/gateway-config
 chmod -R go-rwx "$backup"
