@@ -280,8 +280,12 @@ temporary container storage and no MyFitnessPal credentials.
 Re-run `deploy.ps1` to update from the feature checkout. The source snapshot is
 installed under `app`; deployment settings and data live outside it. A backup
 stops the app/browser briefly, uses SQLite's backup API, copies private state,
-and restarts the services even if copying fails. Backups contain secrets and
-private certificate keys: encrypt them before moving them off the host.
+  and attempts to restore their prior running states even if copying fails.
+  A failed restart is reported as an error. Backups contain secrets and
+  private certificate keys: encrypt them before moving them off the host.
+  See the [deployment restore and rollback runbook](docs/backup-restore.md)
+  before planning a restore; it includes staging, account checks, UID 10001
+  ownership correction, rollback, and the remaining untested acceptance gates.
 
 When the existing `mfp-mcp` container uses the legacy mounts beneath
 `/opt/mcp-mfp/myfitnesspal-mcp/state`, installation builds the new images first,

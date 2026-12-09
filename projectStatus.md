@@ -1,6 +1,6 @@
 # Personal Dashboard v0.1 — MyFitnessPal MCP handoff
 
-Last updated: 2026-09-21 (America/New_York)
+Last updated: 2026-10-13 (America/New_York)
 Repository: https://github.com/Zensqrl/myfitnesspal-mcp
 Readiness: IN_PROGRESS
 
@@ -15,6 +15,9 @@ Provide locally cached nutrition to Home Assistant. Live dashboard acceptance PA
 - Released: main was pushed to GitHub on 2026-09-20. No release tag or published package was created.
 - Deployed: Ubuntu /opt/myfitnesspal-mcp; app image sha256:9b953e894d65 deployed healthy on 2026-09-21 06:14 EDT from the feature branch. Browser mobile-login image prefix fbf59ec30084cd4fd and Caddy 2.10.2-alpine were retained. HA card v0.1.1 is deployed separately.
 - Live-verified: 2026-09-21: all three utility forms were served and the archive API returned the cached day contract (`data`, `day`, `found`, `sync`) without exposing account metadata. Historical execution correctly returned HTTP 409 because the saved upstream session is currently marked reconnect-required; no forced upstream refresh was attempted. Earlier 2026-09-20 user evidence confirms the HA Nutrition Test PASS and complete/fresh nutrition contract.
+- Locally tested, not deployed: 2026-10-12: a disposable synthetic backup/restore exposed omission of account-local `diary-username.json` and unconditional browser restart. Uncommitted fixes on `feature/setup-archive-utilities` now retain that optional marker, preserve prior app/browser running state, fail closed on Docker state-inspection errors and report restart failure. Ten fixture cases and the full 176-test Python suite passed; shell syntax and whitespace checks passed. The restored fixture passed SQLite integrity and account-mismatch rejection.
+- Isolated recovery-tested, not deployed: 2026-10-12: a native Linux synthetic backup/restore retained `0600` secret/cookie/database modes. During an owner-enabled maintenance window, a unique no-network/no-port Compose project used the pinned installed MFP app image and synthetic restored state. Explicit ownership correction to UID 10001 was necessary; then the app reached healthy, its `Store` accepted the matching account and rejected another, and the diary marker survived. The two disposable containers recovered after restart and were removed with all fixture resources. Real browser/gateway/MCP routing, deployed-state restoration and production rollback remain untested.
+- Documented, not executed on deployed state: 2026-10-13: `docs/backup-restore.md` now describes private backup contents, staging and account checks, UID 10001 correction, cutover verification and rollback. It distinguishes the October 12 synthetic/isolated results from the untested real browser/gateway/MCP route and production restore/rollback. No maintenance permission or live deployment was used for this documentation pass.
 
 ## Completed
 
@@ -39,7 +42,7 @@ Provide locally cached nutrition to Home Assistant. Live dashboard acceptance PA
 2. Confirm/install scripted boot recovery, then test an agreed reboot: setup access, HA reads, credentials, archive and diary routing must survive.
 3. Test token renewal/expiry and reconnect end to end, including live import/lease cleanup. Verify scheduled refresh across a day boundary and recovery from stale/error states.
 4. Make diary-username correction available through setup rather than requiring the repair script; clarify administrator versus MyFitnessPal credentials and continue general setup polish.
-5. Merge/push the feature after acceptance, verify backup/restore procedure and establish a traceable release/tag if publishing is later desired.
+5. Review the new restore/rollback runbook at action time, then test the real browser/gateway/MCP path and any separately authorized deployed-state rollback. Merge/push the feature after acceptance; establish a traceable release/tag only if publishing is later desired.
 
 ## Deferred / optional
 
