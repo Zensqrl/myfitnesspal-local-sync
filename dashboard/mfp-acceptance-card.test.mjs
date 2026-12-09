@@ -16,6 +16,39 @@ function fixture() {
     data:{day:'2026-09-20',nutrition:{nutrients:{calories:2000,protein:100,carbohydrates:200,fat:60},
       goals:{calories:1900,protein:120,carbohydrates:220,fat:70}}}};
 }
+test('the card calls the archive tool by the name returned by Home Assistant', async () => {
+  const zone = 'America/New_York';
+  const legacy = 'fitness_get_day';
+  const namespaced = `myfitnesspal-archive__${legacy}`;
+  const cases = [
+    [[legacy], legacy],
+    [[namespaced, 'myfitnesspal-archive__fitness_connection_status'], namespaced],
+    [[namespaced, legacy], legacy],
+    [[namespaced, `other__${legacy}`], null],
+    [[`other_${legacy}`], null],
+  ];
+
+  for (const [discovered, selected] of cases) {
+    const calls = [];
+    const context = {
+      config: {},
+      _hass: {user: {is_admin: true}, config: {time_zone: zone}},
+      render() {},
+      async rpc(method, params) {
+        if (method === 'tools/list') return {tools: discovered.map(name => ({name}))};
+        calls.push({method, params});
+        return fixture();
+      },
+    };
+
+    const day = localDay(zone);
+    await MfpAcceptanceCard.prototype.refresh.call(context);
+    assert.deepEqual(calls, selected ? [
+      {method: 'tools/call', params: {name: selected, arguments: {day}}},
+    ] : []);
+    assert.equal(context.error === null, selected !== null);
+  }
+});
 test('HA nested MCP wrappers decode without persisting diary data',()=>{
   const data=fixture();
   assert.deepEqual(unpack({jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({structuredContent:data})}]}}),data);
