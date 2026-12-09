@@ -26,6 +26,22 @@ credentials. Chromium runs as a non-root user with its sandbox enabled.
 
 ## Profile lifecycle
 
+Setup shows two connection methods near the top of the page. If the embedded
+browser stalls on human verification, sign in to MyFitnessPal in a regular
+desktop browser. Use **Reconnect with a desktop session** on the local setup
+page, enter the MyFitnessPal profile username if needed, paste the session
+token into the masked field, then select **Import desktop session**. Watch
+the connection status and Activity for validation and the first sync. A
+successful import closes any open embedded login. The setup administrator
+password is used only to open the local setup page.
+
+The serialized sync worker attempts account-bound session renewal during sync.
+A successful attempt allows the next scheduled attempt after 24 hours. An
+unconfirmed attempt leaves the saved login in place and can be retried after
+one hour. Setup and Activity show the outcome without exposing the credential.
+The saved renewal survives a restart. The displayed outcome is held in memory
+and is populated by the next check after startup.
+
 Interactive login starts a fresh `candidate` profile. The old `active` profile
 stays untouched until the candidate's cookies validate. A failed/cancelled or
 expired login closes Chromium and removes only the candidate. On success,

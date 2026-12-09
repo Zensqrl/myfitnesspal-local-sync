@@ -1,11 +1,15 @@
 import asyncio
+import hashlib
+import json
+import subprocess
+import sys
 import time
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
 
-from myfitnesspal_mcp import auth, browser_client, config, mfp_client
+from myfitnesspal_mcp import auth, browser_client, config, mfp_client, session_persistence
 from myfitnesspal_mcp.onboarding import AccountMismatch, Onboarding
 from myfitnesspal_mcp.store import Store
 
@@ -26,9 +30,16 @@ def manager(tmp_path, monkeypatch):
 
 
 def fake_validation(monkeypatch, username="tester"):
-    client = SimpleNamespace(effective_username=username, user_id="id-" + username,
-                             session=SimpleNamespace(close=lambda: None))
+    client = SimpleNamespace(
+        effective_username=username,
+        user_id="id-" + username,
+        session=SimpleNamespace(
+            cookies=SimpleNamespace(jar=mfp_client.cookies_to_jar({})),
+            close=lambda: None,
+        ),
+    )
     monkeypatch.setattr(mfp_client, "build_client", lambda *a, **kw: client)
+    return client
 
 
 def test_reject_environment_cookie(monkeypatch):
@@ -92,6 +103,85 @@ def test_wrong_account_preserves_credentials(manager, monkeypatch):
         manager.finish(cookies={auth.SESSION_COOKIE: "new"})
     assert auth.saved_username() == "tester"
     assert auth.load_cookies()[auth.SESSION_COOKIE] == "old"
+
+
+def test_repair_diary_username_preserves_account_and_credentials(manager, monkeypatch):
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    directory = config.account_data_dir("tester")
+    fingerprint = hashlib.sha256(b"id-tester").hexdigest()
+    (directory / "principal.sha256").write_text(fingerprint + "\n")
+    with StoreContext("tester"):
+        pass
+    fake_validation(monkeypatch)
+    manager.repair_diary_username("verified-name")
+    assert json.loads((directory / "diary-username.json").read_text()) == {
+        "username": "verified-name", "principal_sha256": fingerprint,
+    }
+    assert auth.saved_username() == "tester"
+    assert auth.load_cookies()[auth.SESSION_COOKIE] == "synthetic"
+    with StoreContext("tester"):
+        pass
+
+
+@pytest.mark.parametrize("username", ["person@example.com", "../other", "", " space", "bad\nname"])
+def test_repair_diary_username_rejects_invalid_input(manager, username):
+    with pytest.raises(ValueError):
+        manager.repair_diary_username(username)
+
+
+def test_repair_diary_username_fails_closed_on_principal_mismatch(manager, monkeypatch):
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    directory = config.account_data_dir("tester")
+    (directory / "principal.sha256").write_text(hashlib.sha256(b"different").hexdigest())
+    fake_validation(monkeypatch)
+    with pytest.raises(AccountMismatch):
+        manager.repair_diary_username("verified-name")
+    assert not (directory / "diary-username.json").exists()
+    assert auth.saved_username() == "tester"
+
+
+def test_repair_diary_username_requires_saved_session(manager, monkeypatch):
+    fake_validation(monkeypatch)
+    with pytest.raises(mfp_client.NotConnectedError):
+        manager.repair_diary_username("verified-name")
+    assert not list(config.data_dir().rglob("diary-username.json"))
+
+
+def test_repair_diary_username_rejects_expired_session_without_overwriting_hint(manager, monkeypatch):
+    auth.save_cookies({auth.SESSION_COOKIE: "expired-synthetic"}, "tester")
+    directory = config.account_data_dir("tester")
+    hint = directory / "diary-username.json"
+    hint.write_text("previous hint\n")
+    monkeypatch.setattr(mfp_client, "build_client", lambda *a, **kw: (_ for _ in ()).throw(
+        mfp_client.AuthenticationError("expired synthetic session")))
+    with pytest.raises(mfp_client.AuthenticationError):
+        manager.repair_diary_username("verified-name")
+    assert hint.read_text() == "previous hint\n"
+
+
+def test_repair_diary_username_requires_existing_bound_archive(manager, monkeypatch):
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    directory = config.account_data_dir("tester")
+    (directory / "principal.sha256").write_text(hashlib.sha256(b"id-tester").hexdigest())
+    fake_validation(monkeypatch)
+    database = config.database_path("tester")
+    assert not database.exists()
+    with pytest.raises(AccountMismatch):
+        manager.repair_diary_username("verified-name")
+    assert not database.exists()
+    assert not (directory / "diary-username.json").exists()
+
+
+def test_repair_diary_username_rejects_different_archive_binding(manager, monkeypatch):
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    directory = config.account_data_dir("tester")
+    (directory / "principal.sha256").write_text(hashlib.sha256(b"id-tester").hexdigest())
+    fake_validation(monkeypatch)
+    store = Store(config.database_path("tester"), account_id=config.account_key("other"))
+    store.close()
+    with pytest.raises(AccountMismatch):
+        manager.repair_diary_username("verified-name")
+    assert not (directory / "diary-username.json").exists()
 
 
 def test_finish_validates_then_promotes(manager, monkeypatch):
@@ -209,3 +299,173 @@ def test_failed_refresh_marks_reconnect_required(manager, monkeypatch):
         assert manager.reconnect
         assert not manager.queue_day(date.today())
     asyncio.run(check())
+
+
+def test_import_saves_token_reissued_during_account_validation(manager, monkeypatch):
+    client = fake_validation(monkeypatch)
+    reissued = next(iter(mfp_client.cookies_to_jar({auth.SESSION_COOKIE: "reissued"})))
+    reissued.expires = int(time.time()) + 3600
+    client.session.cookies.jar.set_cookie(reissued)
+
+    manager.finish(cookies={auth.SESSION_COOKIE: "imported"})
+
+    assert auth.load_cookies() == {auth.SESSION_COOKIE: "reissued"}
+    assert auth.saved_username() == "tester"
+
+
+def test_web_sync_renews_once_and_reloads_saved_rotation(manager, monkeypatch):
+    client = fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    builds, attempts, synced = [], [], []
+
+    def build(cookies, username=None):
+        builds.append(cookies)
+        return client
+
+    def renew(session, previous):
+        attempts.append(previous)
+        return {auth.SESSION_COOKIE: "renewed"}
+
+    monkeypatch.setattr(mfp_client, "build_client", build)
+    monkeypatch.setattr(session_persistence, "renew_cookies", renew)
+    monkeypatch.setattr(manager, "_sync", lambda day, force=False: synced.append(day))
+    manager.sync_day(date.today())
+    manager.sync_day(date.today())
+    assert attempts == [{auth.SESSION_COOKIE: "old"}]
+    assert len(synced) == 2
+    assert manager.status()["session_renewal"]["status"] == "renewed"
+
+    mfp_client.reset()
+    assert mfp_client.get_client() is client
+    assert builds[-1] == {auth.SESSION_COOKIE: "renewed"}
+    assert auth.saved_username() == "tester"
+    # A fresh interpreter sees the renewed credential without a cached client.
+    subprocess.run(
+        [
+            sys.executable, "-c",
+            "from pathlib import Path; import sys; from myfitnesspal_mcp import auth, config; "
+            "config.cookies_path = lambda: Path(sys.argv[1]); "
+            "assert auth.load_cookies() == {auth.SESSION_COOKIE: 'renewed'}",
+            str(config.cookies_path()),
+        ],
+        check=True, capture_output=True,
+    )
+
+
+@pytest.mark.parametrize("change", ["newer import", "disconnect"])
+def test_stale_renewal_cannot_replace_changed_credentials(manager, monkeypatch, change):
+    fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    monkeypatch.setattr(browser_client, "call", lambda *a, **kw: None)
+
+    def renew(session, previous):
+        if change == "disconnect":
+            manager.disconnect()
+        else:
+            manager.finish(cookies={auth.SESSION_COOKIE: "newer"})
+        return {auth.SESSION_COOKIE: "late"}
+
+    monkeypatch.setattr(session_persistence, "renew_cookies", renew)
+    manager._check_saved_session()
+    assert auth.load_cookies() == (None if change == "disconnect" else {auth.SESSION_COOKIE: "newer"})
+    assert manager.status()["session_renewal"] is None
+
+
+def test_unconfirmed_renewal_keeps_credentials_and_syncs(manager, monkeypatch):
+    fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    monkeypatch.setattr(session_persistence, "renew_cookies", lambda *args: None)
+    synced = []
+    monkeypatch.setattr(manager, "_sync", lambda day, force=False: synced.append(day))
+
+    manager.sync_day(date.today())
+
+    assert synced == [date.today()]
+    assert auth.load_cookies() == {auth.SESSION_COOKIE: "old"}
+    assert manager.status()["session_renewal"]["status"] == "unconfirmed"
+    assert not manager.reconnect
+
+
+def test_saved_principal_mismatch_is_rejected_before_renewal(manager, monkeypatch):
+    client = fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    client.user_id = "different-principal"
+    monkeypatch.setattr(session_persistence, "renew_cookies", lambda *args: pytest.fail("unexpected renewal"))
+
+    with pytest.raises(AccountMismatch):
+        manager._check_saved_session()
+    assert auth.load_cookies() == {auth.SESSION_COOKIE: "old"}
+
+
+def test_historical_sync_skips_complete_cache_and_forces_requested_dates(manager, monkeypatch, tmp_path):
+    from myfitnesspal_mcp import onboarding
+    auth.save_cookies({auth.SESSION_COOKIE: "old"}, "tester")
+    monkeypatch.setattr(mfp_client, "get_client", lambda: object())
+    start, end = date(2026, 1, 1), date(2026, 1, 2)
+    calls = []
+
+    class Acquirer:
+        def fetch_weights(self, first, last):
+            return {}
+
+    class Service:
+        def __init__(self):
+            self.store = Store(tmp_path / "historical.db")
+            self.acquirer = Acquirer()
+            self.propagate_auth_errors = False
+            self.store.mark_component(start.isoformat(), "nutrition_diary", complete=True,
+                                      fetched_at=datetime.now(timezone.utc))
+        def sync_day(self, selected, force=False):
+            calls.append((selected, force))
+            self.store.mark_component(selected.isoformat(), "nutrition_diary", complete=True,
+                                      fetched_at=datetime.now(timezone.utc))
+            return SimpleNamespace(source="upstream", refreshed=True)
+
+    service = Service()
+    monkeypatch.setattr(onboarding, "create_service", lambda **kwargs: service)
+    manager.job = {"state": "queued", "total": 2, "refreshed": 0, "skipped": 0, "failed": 0}
+    manager.sync_historical(start, end, False)
+    assert calls == [(end, True)]
+    assert manager.status()["job"]["skipped"] == 1
+    assert manager.status()["job"]["refreshed"] == 1
+    assert manager.status()["job"]["state"] == "completed"
+
+
+def test_historical_force_refreshes_all_dates(manager, monkeypatch, tmp_path):
+    from myfitnesspal_mcp import onboarding
+    auth.save_cookies({auth.SESSION_COOKIE: "old"}, "tester")
+    monkeypatch.setattr(mfp_client, "get_client", lambda: object())
+    selected = date(2026, 1, 1)
+    calls = []
+    store = Store(tmp_path / "forced.db")
+    store.mark_component(selected.isoformat(), "nutrition_diary", complete=True,
+                         fetched_at=datetime.now(timezone.utc))
+    service = SimpleNamespace(
+        store=store, propagate_auth_errors=False,
+        acquirer=SimpleNamespace(fetch_weights=lambda first, last: {}),
+        sync_day=lambda day, force=False: (
+            calls.append((day, force)) or SimpleNamespace(source="upstream", refreshed=True)
+        ),
+    )
+    monkeypatch.setattr(onboarding, "create_service", lambda **kwargs: service)
+    manager.job = {"state": "queued", "total": 1, "refreshed": 0, "skipped": 0, "failed": 0}
+    manager.sync_historical(selected, selected, True)
+    assert calls == [(selected, True)]
+    assert manager.status()["job"]["refreshed"] == 1
+
+
+def test_historical_cancel_and_archive_view_are_safe(manager):
+    selected = date.today()
+    manager.job = {"state": "running", "total": 10, "processed": 0,
+                   "refreshed": 0, "skipped": 0, "failed": 0}
+    assert manager.cancel_historical()
+    assert manager.status()["job"]["cancel_requested"] is True
+    auth.save_cookies({auth.SESSION_COOKIE: "old"}, "tester")
+    with StoreContext("tester") as store:
+        store.upsert_nutrition(selected.isoformat(), calories=123)
+        store.mark_component(selected.isoformat(), "nutrition_diary", complete=True,
+                             fetched_at=datetime.now(timezone.utc))
+    result = manager.archive_view(selected)
+    assert result["found"] is True
+    assert result["data"]["nutrition"]["calories"] == 123
+    assert "account_id" not in str(result)
