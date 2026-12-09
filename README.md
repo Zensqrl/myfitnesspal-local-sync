@@ -158,13 +158,16 @@ with a 480×900 portrait viewport, mobile user agent and touch support. On a pho
 use the noVNC keyboard control if tapping a field does not open your keyboard.
 After a browser-container update, cancel any old session and reconnect.
 
-Open the setup page, click **Connect / reconnect**, sign into the actual
-MyFitnessPal site, and click **Finish connecting**. Complete MFA or challenges
-yourself. Browser sessions expire after 15 minutes. If a profile lookup fails,
-you can supply your MyFitnessPal username; reconnecting an existing archive
-with an unverified account identity is deliberately rejected.
+On the setup page, use **Reconnect with a desktop session** to import your
+session from your regular MyFitnessPal browser. The form shows where to find
+the token and accepts your profile username when profile lookup needs it.
+To use the embedded browser, select **Open embedded browser**, sign in, then
+select **Finish embedded sign-in**. Browser sessions expire after 15 minutes.
+The app verifies the account identity before reconnecting an existing archive.
 
-Cookie paste remains a fallback if MyFitnessPal rejects the server browser.
+During sync, the app checks renewal for the bound account and saves eligible
+cookies reissued by MyFitnessPal. Setup and `fitness_connection_status()`
+report the latest attempt and whether renewal was confirmed and saved.
 Passwords, session cookies and browser profiles are never sent to Home
 Assistant. Do not set `MFP_COOKIE` or `MFP_USERNAME` on the web service: saved
 credentials are its source of truth.
@@ -209,7 +212,7 @@ and [2026.9.2 client implementation](https://github.com/home-assistant/core/blob
 | Browser-deployment tool | Behavior |
 | --- | --- |
 | `fitness_get_day(day)` | Returns the local day's nutrition, diary, notes and feel entry, retrieval timestamp, staleness and whether refresh was queued |
-| `fitness_connection_status()` | Connection, reconnect requirement and background job status; no credentials |
+| `fitness_connection_status()` | Connection, reconnect requirement, latest renewal attempt and background job status |
 | `fitness_sync_today()` | Queues today's sync and returns immediately |
 
 The web deployment deliberately does not expose live food search or diary

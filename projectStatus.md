@@ -1,14 +1,20 @@
 # Personal Dashboard v0.1 — MyFitnessPal MCP handoff
 
-Last updated: 2026-09-21 (America/New_York)
+Last updated: 2026-12-09 (America/New_York)
 Repository: https://github.com/Zensqrl/myfitnesspal-mcp
 Readiness: IN_PROGRESS
 
 ## Goal and status
 
-Provide locally cached nutrition to Home Assistant. Live dashboard acceptance PASSED. Setup archive utilities are implemented and deployed; their controls and archive read are live-verified, while historical execution awaits a renewed MyFitnessPal session. Reboot reliability, session reliability and setup polish remain on the roadmap.
+Provide locally cached nutrition to Home Assistant. On December 9, the repaired dashboard showed PASS with fresh data after a manual desktop reconnect. The published archive and diary-repair source still needs authenticated acceptance on a verified candidate.
 
-## Delivery evidence
+## December 9 session and setup candidate
+
+- The reconnect form puts the profile username, masked token and import action together. The desktop import and embedded browser controls passed synthetic Chromium checks.
+- The Labtop sync worker adapts [upstream session renewal](https://github.com/Mason-Levyy/myfitnesspal-mcp/pull/50). It captures eligible cookies reissued during account validation and periodically attempts renewal for the bound principal. It keeps saved credentials on unconfirmed renewal, rejects a superseded credential snapshot and reports the result in setup. These changes are local candidate source.
+- Current Labtop image provenance, missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). Live automatic renewal and post-restart persistence require an approved rollout.
+
+## September delivery evidence
 
 - Implemented: setup archive utilities commit a58b8a3 on feature/setup-archive-utilities (2026-09-21). Backfill-through-today, inclusive range sync, skip/force, progress/cancellation, protected persistence and rich/raw day viewing are present. Package metadata remains 0.3.0.
 - Tested: 2026-09-21: 166 Python tests and six dashboard-card tests passed; setup JavaScript syntax and git whitespace checks passed.

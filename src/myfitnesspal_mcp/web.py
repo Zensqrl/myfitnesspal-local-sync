@@ -51,7 +51,7 @@ def create_app(manager=None):
 
     @mcp.tool()
     async def fitness_connection_status() -> dict:
-        """Report connection and background synchronization status; never returns credentials."""
+        """Report connection, session renewal and background sync status without credentials."""
         return manager.status()
 
     @mcp.tool()

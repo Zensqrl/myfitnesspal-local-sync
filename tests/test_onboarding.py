@@ -1,13 +1,15 @@
 import asyncio
 import hashlib
 import json
+import subprocess
+import sys
 import time
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
 
-from myfitnesspal_mcp import auth, browser_client, config, mfp_client
+from myfitnesspal_mcp import auth, browser_client, config, mfp_client, session_persistence
 from myfitnesspal_mcp.onboarding import AccountMismatch, Onboarding
 from myfitnesspal_mcp.store import Store
 
@@ -28,9 +30,16 @@ def manager(tmp_path, monkeypatch):
 
 
 def fake_validation(monkeypatch, username="tester"):
-    client = SimpleNamespace(effective_username=username, user_id="id-" + username,
-                             session=SimpleNamespace(close=lambda: None))
+    client = SimpleNamespace(
+        effective_username=username,
+        user_id="id-" + username,
+        session=SimpleNamespace(
+            cookies=SimpleNamespace(jar=mfp_client.cookies_to_jar({})),
+            close=lambda: None,
+        ),
+    )
     monkeypatch.setattr(mfp_client, "build_client", lambda *a, **kw: client)
+    return client
 
 
 def test_reject_environment_cookie(monkeypatch):
@@ -290,6 +299,102 @@ def test_failed_refresh_marks_reconnect_required(manager, monkeypatch):
         assert manager.reconnect
         assert not manager.queue_day(date.today())
     asyncio.run(check())
+
+
+def test_import_saves_token_reissued_during_account_validation(manager, monkeypatch):
+    client = fake_validation(monkeypatch)
+    reissued = next(iter(mfp_client.cookies_to_jar({auth.SESSION_COOKIE: "reissued"})))
+    reissued.expires = int(time.time()) + 3600
+    client.session.cookies.jar.set_cookie(reissued)
+
+    manager.finish(cookies={auth.SESSION_COOKIE: "imported"})
+
+    assert auth.load_cookies() == {auth.SESSION_COOKIE: "reissued"}
+    assert auth.saved_username() == "tester"
+
+
+def test_web_sync_renews_once_and_reloads_saved_rotation(manager, monkeypatch):
+    client = fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    builds, attempts, synced = [], [], []
+
+    def build(cookies, username=None):
+        builds.append(cookies)
+        return client
+
+    def renew(session, previous):
+        attempts.append(previous)
+        return {auth.SESSION_COOKIE: "renewed"}
+
+    monkeypatch.setattr(mfp_client, "build_client", build)
+    monkeypatch.setattr(session_persistence, "renew_cookies", renew)
+    monkeypatch.setattr(manager, "_sync", lambda day, force=False: synced.append(day))
+    manager.sync_day(date.today())
+    manager.sync_day(date.today())
+    assert attempts == [{auth.SESSION_COOKIE: "old"}]
+    assert len(synced) == 2
+    assert manager.status()["session_renewal"]["status"] == "renewed"
+
+    mfp_client.reset()
+    assert mfp_client.get_client() is client
+    assert builds[-1] == {auth.SESSION_COOKIE: "renewed"}
+    assert auth.saved_username() == "tester"
+    # A fresh interpreter sees the renewed credential without a cached client.
+    subprocess.run(
+        [
+            sys.executable, "-c",
+            "from pathlib import Path; import sys; from myfitnesspal_mcp import auth, config; "
+            "config.cookies_path = lambda: Path(sys.argv[1]); "
+            "assert auth.load_cookies() == {auth.SESSION_COOKIE: 'renewed'}",
+            str(config.cookies_path()),
+        ],
+        check=True, capture_output=True,
+    )
+
+
+@pytest.mark.parametrize("change", ["newer import", "disconnect"])
+def test_stale_renewal_cannot_replace_changed_credentials(manager, monkeypatch, change):
+    fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    monkeypatch.setattr(browser_client, "call", lambda *a, **kw: None)
+
+    def renew(session, previous):
+        if change == "disconnect":
+            manager.disconnect()
+        else:
+            manager.finish(cookies={auth.SESSION_COOKIE: "newer"})
+        return {auth.SESSION_COOKIE: "late"}
+
+    monkeypatch.setattr(session_persistence, "renew_cookies", renew)
+    manager._check_saved_session()
+    assert auth.load_cookies() == (None if change == "disconnect" else {auth.SESSION_COOKIE: "newer"})
+    assert manager.status()["session_renewal"] is None
+
+
+def test_unconfirmed_renewal_keeps_credentials_and_syncs(manager, monkeypatch):
+    fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    monkeypatch.setattr(session_persistence, "renew_cookies", lambda *args: None)
+    synced = []
+    monkeypatch.setattr(manager, "_sync", lambda day, force=False: synced.append(day))
+
+    manager.sync_day(date.today())
+
+    assert synced == [date.today()]
+    assert auth.load_cookies() == {auth.SESSION_COOKIE: "old"}
+    assert manager.status()["session_renewal"]["status"] == "unconfirmed"
+    assert not manager.reconnect
+
+
+def test_saved_principal_mismatch_is_rejected_before_renewal(manager, monkeypatch):
+    client = fake_validation(monkeypatch)
+    manager.finish(cookies={auth.SESSION_COOKIE: "old"})
+    client.user_id = "different-principal"
+    monkeypatch.setattr(session_persistence, "renew_cookies", lambda *args: pytest.fail("unexpected renewal"))
+
+    with pytest.raises(AccountMismatch):
+        manager._check_saved_session()
+    assert auth.load_cookies() == {auth.SESSION_COOKIE: "old"}
 
 
 def test_historical_sync_skips_complete_cache_and_forces_requested_dates(manager, monkeypatch, tmp_path):

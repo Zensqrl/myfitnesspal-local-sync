@@ -52,8 +52,19 @@ async function refresh() {
     el('freshness').textContent = s.today?.retrieved_at
       ? `Today last retrieved: ${new Date(s.today.retrieved_at).toLocaleString()}`
       : 'Today has not been archived yet.';
+    const renewal = s.session_renewal;
+    const renewalMessage = {
+      renewed: 'Session renewed',
+      unconfirmed: 'Session renewal could not be confirmed',
+      not_saved: 'Renewed session could not be saved'
+    }[renewal?.status];
+    el('session-renewal').hidden = !renewalMessage;
+    if (renewalMessage) {
+      el('session-renewal').textContent = `${renewalMessage} · ${new Date(renewal.checked_at).toLocaleString()}`;
+    }
     renderJob(s.job);
     el('login').hidden = !s.browser_open;
+    el('start').hidden = s.browser_open;
     if (s.browser_open !== browserOpen) {
       el('browser').src = s.browser_open
         ? '/browser/vnc.html?autoconnect=1&resize=scale&path=browser/websockify'
@@ -214,10 +225,23 @@ el('archive-date').value = today;
 
 for (const name of ['start', 'cancel', 'sync']) el(name).onclick = () => action(name);
 el('finish').onclick = () => action('finish', {username: el('username').value.trim()});
-el('paste').onclick = () => {
-  const cookie = el('cookie').value;
-  el('cookie').value = '';
-  action('paste', {cookie, username: el('username').value.trim()});
+el('desktop-session-form').onsubmit = async event => {
+  event.preventDefault();
+  if (actionPending || statusWorking) return;
+  const tokenField = el('cookie');
+  const feedback = el('desktop-feedback');
+  const cookie = tokenField.value.trim();
+  if (!cookie) {
+    feedback.textContent = 'Enter your MyFitnessPal session token.';
+    tokenField.focus();
+    return;
+  }
+  tokenField.value = '';
+  feedback.textContent = 'Submitting session…';
+  const submitted = await action('paste', {cookie, username: el('desktop-username').value.trim()});
+  feedback.textContent = submitted
+    ? 'Session submitted. Check connection status for the result.'
+    : 'Session could not be submitted. Check connection status and try again.';
 };
 el('disconnect').onclick = () => {
   if (confirm('Disconnect MyFitnessPal? Your archived data will be retained.')) {

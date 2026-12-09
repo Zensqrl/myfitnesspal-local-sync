@@ -14,10 +14,14 @@ import json
 import sqlite3
 import time
 
-from . import auth, browser_client, config, mfp_client
+from . import auth, browser_client, config, mfp_client, session_persistence
 from .freshness import FreshnessPolicy
 from .runtime import create_service
 from .store import Store
+
+
+SESSION_RENEWAL_INTERVAL = 24 * 60 * 60
+SESSION_RENEWAL_RETRY = 60 * 60
 
 
 def valid_diary_username(username: object) -> bool:
@@ -45,6 +49,8 @@ class Onboarding:
         self.job = None
         self.job_lock = Lock()
         self.cancel_job = Event()
+        self.next_session_renewal = 0.0
+        self.session_renewal = None
 
     def report(self, message):
         # Only application-authored messages belong here, never upstream errors.
@@ -66,6 +72,7 @@ class Onboarding:
             "browser_open": bool(self.browser_session and time.monotonic() < self.browser_deadline),
             "activity": activity,
             "job": job,
+            "session_renewal": self.session_renewal,
         }
 
     def update_job(self, **values):
@@ -186,22 +193,30 @@ class Onboarding:
             # Check archive binding before replacing any credentials.
             with closing(Store(config.database_path(actual), account_id=config.account_key(actual))):
                 pass
+            validated = session_persistence.durable_cookies(client.session, cookies)
+            if validated is None:
+                raise auth.CredentialError("MyFitnessPal returned conflicting session cookies.")
             auth._atomic_write(identity, fingerprint + "\n")
-            return actual
+            return actual, validated
         finally:
             client.session.close()
+
+    def _save_validated_session(self, cookies, username=None):
+        actual, validated = self.validate(cookies, username)
+        auth.save_cookies(validated, username=actual)
+        mfp_client.reset()
+        self.next_session_renewal = 0.0
+        self.session_renewal = None
 
     def finish(self, username=None, cookies=None):
         self.report("Validating MyFitnessPal session and account identity.")
         interactive = cookies is None
         if interactive:
             cookies = browser_client.call("harvest", session_id=self.browser_session)["cookies"]
-        actual = self.validate(cookies, username)
         # Persist credentials first. A failed profile promotion cannot invalidate
         # the already validated session; the next reconnect can repair refresh.
-        auth.save_cookies(cookies, username=actual)
+        self._save_validated_session(cookies, username)
         self.report("Validated session saved. Preparing synchronization.")
-        mfp_client.reset()
         self.reconnect = False
         if interactive:
             try:
@@ -223,6 +238,8 @@ class Onboarding:
             import json
             auth._atomic_write(config.cookies_path(), json.dumps(saved) + "\n")
         mfp_client.reset()
+        self.next_session_renewal = 0.0
+        self.session_renewal = None
         self.reconnect = False
         self.browser_session = None
         browser_client.call("forget")
@@ -268,28 +285,56 @@ class Onboarding:
     def sync_day(self, day, force=False):
         if not auth.load_cookies():
             raise mfp_client.NotConnectedError("Reconnect required")
+        self.report("Checking saved MyFitnessPal session.")
+        self._run_with_auth_refresh(lambda: self._sync(day, force=force))
+
+    def _check_saved_session(self):
+        saved = auth._read_saved()
+        client = mfp_client.get_client()
+        if time.monotonic() < self.next_session_renewal or self.browser_session:
+            return
+        username = saved.get("username")
+        previous = saved.get("cookies")
+        if not username or not previous:
+            return
+        identity = config.account_data_dir(username) / "principal.sha256"
+        if not identity.is_file():
+            return
+        principal = str(client.user_id or "")
+        if (
+            not principal
+            or config.normalize_username(client.effective_username) != config.normalize_username(username)
+            or identity.read_text().strip() != hashlib.sha256(principal.encode()).hexdigest()
+        ):
+            raise AccountMismatch()
+
+        # Today's and yesterday's jobs share the same client and renewal window.
+        # A renewal failure does not invalidate an otherwise working diary read.
+        self.next_session_renewal = time.monotonic() + SESSION_RENEWAL_RETRY
+        checked_at = datetime.now(timezone.utc).isoformat()
+        renewed = session_persistence.renew_cookies(client.session, previous)
+        if renewed is None:
+            self.session_renewal = {"status": "unconfirmed", "checked_at": checked_at}
+            self.report("Session renewal could not be confirmed. Saved credentials were kept.")
+            return
+        try:
+            if not auth.save_renewed_cookies(username, previous, renewed):
+                return
+        except (auth.CredentialError, OSError):
+            self.session_renewal = {"status": "not_saved", "checked_at": checked_at}
+            self.report("Renewed session could not be saved. The next sync will retry when due.")
+            return
+        if renewed != previous:
+            mfp_client.reset()
+        self.next_session_renewal = time.monotonic() + SESSION_RENEWAL_INTERVAL
+        self.session_renewal = {"status": "renewed", "checked_at": checked_at}
+        self.report("MyFitnessPal session renewed and saved.")
+
+    def _run_with_auth_refresh(self, operation):
         # Validate before synchronization; NutritionService can deliberately
         # suppress auth errors when it has stale data to return.
         try:
-            self.report("Checking saved MyFitnessPal session.")
-            mfp_client.get_client()
-            self._sync(day, force=force)
-        except Exception as exc:
-            if not mfp_client.is_auth_error(exc):
-                raise
-            try:
-                self.report("Authentication failed. Trying saved-browser session refresh.")
-                cookies = browser_client.call("refresh")["cookies"]
-            except Exception as refresh_error:
-                raise mfp_client.AuthenticationError("Reconnect required") from refresh_error
-            actual = self.validate(cookies)
-            auth.save_cookies(cookies, username=actual)
-            mfp_client.reset()
-            self._sync(day, force=force)
-
-    def _run_with_auth_refresh(self, operation):
-        try:
-            mfp_client.get_client()
+            self._check_saved_session()
             return operation()
         except Exception as exc:
             if not mfp_client.is_auth_error(exc):
@@ -299,9 +344,7 @@ class Onboarding:
                 cookies = browser_client.call("refresh")["cookies"]
             except Exception as refresh_error:
                 raise mfp_client.AuthenticationError("Reconnect required") from refresh_error
-            actual = self.validate(cookies)
-            auth.save_cookies(cookies, username=actual)
-            mfp_client.reset()
+            self._save_validated_session(cookies)
             return operation()
 
     def _sync(self, day, force=False):
