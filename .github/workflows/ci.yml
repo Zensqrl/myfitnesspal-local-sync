@@ -16,7 +16,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: uv run pytest
+      - run: uv run --extra autorefresh pytest
 
   version-consistency:
     runs-on: ubuntu-latest
