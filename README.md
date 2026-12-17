@@ -14,6 +14,8 @@ The setup page shows the latest 100 timestamped activity messages and refreshes 
 
 The setup page's **Sync today** requests a fresh fetch rather than reusing the 15-minute cache. Rejected requests explain why. A successful cookie import closes any old local browser lease. Missing nutrition totals/targets or a failed fetch returning stale cache produce **Sync incomplete**, not a successful completion message. The existing MCP read freshness policy is unchanged.
 
+An empty own diary can be archived with zero totals when MyFitnessPal explicitly reports those zeros and valid daily goals in its diary table. A missing or malformed totals or goals row remains incomplete.
+
 For an app-only Ubuntu update after transferring source into `/opt/myfitnesspal-mcp/app`, run `scripts/update-app.py` with Python 3. It rebuilds/recreates only the app and rolls back the image if health verification fails; browser/gateway and persistent mounts are retained.
 
 For a pinned rollout with private-state rollback, use the verified deployment

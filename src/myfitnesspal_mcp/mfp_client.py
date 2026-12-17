@@ -1,6 +1,9 @@
 import hashlib
 import json
+import math
+import re
 import uuid
+from contextvars import ContextVar
 from http.cookiejar import Cookie, CookieJar
 
 import myfitnesspal
@@ -32,6 +35,29 @@ class ClientInitializationError(RuntimeError):
 
 class ProfileLookupError(MyfitnesspalLoginError):
     """Authentication succeeded but MFP's optional profile lookup failed."""
+
+
+_diary_document: ContextVar[tuple[object, list] | None] = ContextVar(
+    "mfp_diary_document", default=None
+)
+_REQUIRED_NUTRIENTS = ("calories", "protein", "carbohydrates", "fat")
+
+
+def _strict_cell_number(cell) -> float | None:
+    """Read an explicit diary number without the library's missing-to-zero coercion."""
+    spans = cell.xpath("./span[@class='macro-value']")
+    if len(spans) > 1:
+        return None
+    text = (spans[0] if spans else cell).text_content().strip()
+    match = re.fullmatch(
+        r"((?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?)(?:\s*(?:kcal|kj|mg|g))?",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", ""))
+    return value if math.isfinite(value) else None
 
 
 def is_auth_error(exc: Exception) -> bool:
@@ -119,6 +145,88 @@ class CurlCffiClient(myfitnesspal.Client):
                     raise ClientInitializationError("Invalid diary username routing hint.")
                 username = route
         return super()._get_url_for_date(date, username, friend_username)
+
+    def _get_goals(self, document):
+        capture = _diary_document.get()
+        if capture is not None and capture[0] is self:
+            capture[1].append(document)
+        return super()._get_goals(document)
+
+    def get_date(self, *args, **kwargs):
+        # Preserve the pinned client's date parsing, routed URL and single diary
+        # request. Capture its goal document only for this own-diary call.
+        if (
+            "friend_username" in kwargs
+            or kwargs.get("username", self.effective_username) != self.effective_username
+        ):
+            return super().get_date(*args, **kwargs)
+        documents = []
+        token = _diary_document.set((self, documents))
+        try:
+            day = super().get_date(*args, **kwargs)
+        finally:
+            _diary_document.reset(token)
+        if (
+            len(documents) == 1
+            and not any(meal.entries for meal in day.meals)
+            and not day.totals
+        ):
+            totals = self._explicit_empty_diary_totals(documents[0], day.goals)
+            if totals:
+                # myfitnesspal 2.1.2 computes this cache only from food entries.
+                # Its empty result omits the explicitly reported zero totals.
+                day._totals = totals
+        return day
+
+    def _explicit_empty_diary_totals(self, document, parsed_goals) -> dict[str, float]:
+        rows = document.xpath("//tr[@class='total']")
+        if len(rows) != 1:
+            return {}
+        total_row = rows[0]
+        goal_row = total_row.getnext()
+        if goal_row is None or set(goal_row.get("class", "").split()) != {"total", "alt"}:
+            return {}
+        total_cells = total_row.findall("td")
+        goal_cells = goal_row.findall("td")
+        if (
+            not total_cells or not goal_cells
+            or len(total_cells) != len(goal_cells)
+            or total_cells[0].text_content().strip().casefold() != "totals"
+            or goal_cells[0].text_content().strip().casefold() != "your daily goal"
+        ):
+            return {}
+        tables = total_row.xpath("ancestor::table[1]")
+        if not tables or tables[0].xpath(".//*[@data-food-entry-id]"):
+            return {}
+        headers = tables[0].xpath(".//tr[@class='meal_header']")
+        if not headers:
+            return {}
+        # The site puts the units in separate subtitle elements inside the
+        # headers. Match the pinned client's parsing of the nutrient name.
+        fields = [
+            self._get_full_name(cell.text or "")
+            for cell in headers[0].findall("td")[1:]
+        ]
+        if any(fields.count(key) != 1 for key in _REQUIRED_NUTRIENTS):
+            return {}
+        totals = {}
+        for index, key in enumerate(fields, start=1):
+            if not key or index >= len(total_cells):
+                continue
+            total = _strict_cell_number(total_cells[index])
+            if total is not None:
+                if total != 0 or key in totals:
+                    return {}
+                totals[key] = total
+            if key in _REQUIRED_NUTRIENTS:
+                if index >= len(goal_cells):
+                    return {}
+                goal = _strict_cell_number(goal_cells[index])
+                if goal is None or parsed_goals.get(key) != goal:
+                    return {}
+        if any(key not in totals for key in _REQUIRED_NUTRIENTS):
+            return {}
+        return totals
 
 
 def cookies_to_jar(cookies: dict[str, str]) -> CookieJar:
