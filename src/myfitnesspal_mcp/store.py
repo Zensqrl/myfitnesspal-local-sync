@@ -574,6 +574,17 @@ class Store:
             ).fetchall()
         return {r["day"] for r in rows}
 
+    def days_with_daily_nutrition(self, start: str, end: str) -> set[str]:
+        """Dates with recorded nutrient totals, including zeros and legacy partial data."""
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT day FROM day_nutrition WHERE day >= ? AND day <= ? AND ("
+                "calories IS NOT NULL OR protein IS NOT NULL OR carbs IS NOT NULL OR fat IS NOT NULL "
+                "OR fiber IS NOT NULL OR sugar IS NOT NULL OR sodium_mg IS NOT NULL OR potassium_mg IS NOT NULL)",
+                (start, end),
+            ).fetchall()
+        return {row["day"] for row in rows}
+
     def trend(self, metric: str, start: str, end: str) -> list[dict]:
         with self._lock:
             rows = self.conn.execute(

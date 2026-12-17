@@ -236,6 +236,46 @@ def test_cached_read_does_not_contact_upstream(manager, monkeypatch):
     assert result["retrieved_at"]
 
 
+def test_archive_month_uses_only_saved_account_and_survives_disconnect(manager, monkeypatch):
+    start, end = date(2024, 2, 1), date(2024, 2, 29)
+    with StoreContext("tester") as store:
+        store.upsert_nutrition("2024-02-29", calories=0, protein=0, carbs=0, fat=0)
+        store.upsert_nutrition("2024-02-01", calories=100)
+        store.upsert_nutrition("2024-02-10", weight=150)
+        store.upsert_nutrition("2024-03-01", calories=123)
+        store.set_note("2024-02-11", "synthetic note only")
+        store.record_sync_failure("2024-02-12", "synthetic failure")
+    with StoreContext("other") as store:
+        store.upsert_nutrition("2024-02-15", calories=200)
+    monkeypatch.setattr(mfp_client, "get_client", lambda: pytest.fail("upstream accessed"))
+    assert manager.archive_month(start, end) == []
+
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    assert manager.archive_month(start, end) == ["2024-02-01", "2024-02-29"]
+    monkeypatch.setattr(browser_client, "call", lambda *args, **kwargs: {})
+    manager.disconnect()
+    assert not auth.load_cookies()
+    assert manager.archive_month(start, end) == ["2024-02-01", "2024-02-29"]
+    assert not manager.pending
+
+
+def test_archive_month_rejects_mismatched_account_binding(manager):
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    path = config.database_path("tester")
+    store = Store(path, account_id=config.account_key("other"))
+    store.upsert_nutrition("2024-02-01", calories=200)
+    store.close()
+    with pytest.raises(ValueError, match="different account"):
+        manager.archive_month(date(2024, 2, 1), date(2024, 2, 29))
+
+
+def test_archive_month_does_not_create_a_missing_database(manager):
+    auth.save_cookies({auth.SESSION_COOKIE: "synthetic"}, "tester")
+    path = config.database_path("tester")
+    assert manager.archive_month(date(2024, 2, 1), date(2024, 2, 29)) == []
+    assert not path.exists()
+
+
 def test_queue_deduplicates_and_serializes(manager):
     async def check():
         observed = []

@@ -1,5 +1,6 @@
 import time
-from datetime import date
+from calendar import monthrange
+from datetime import date, timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -21,6 +22,7 @@ def client(tmp_path, monkeypatch):
     manager.status.return_value = {"browser_open": False}
     manager.archived_day.return_value = {"status": "not_cached", "stale": True}
     manager.archive_view.return_value = {"found": False, "day": "2026-01-01", "data": None, "sync": None}
+    manager.archive_month.return_value = []
     manager.queue_historical.return_value = True
     manager.cancel_historical.return_value = True
     manager.pending = set()
@@ -37,6 +39,12 @@ def test_gateway_required(client):
     assert client.get("/api/status").status_code == 403
     assert client.get("/api/status", headers=AUTH).status_code == 200
     assert client.get("/healthz").status_code == 200
+
+
+def test_status_reports_server_date(client):
+    response = client.get("/api/status", headers=AUTH)
+    assert response.json()["server_date"] == date.today().isoformat()
+    client.manager.archived_day.assert_called_once_with(date.today())
 
 
 def test_csrf_and_body_limits(client):
@@ -125,3 +133,34 @@ def test_archive_day_is_read_only_and_validated(client):
     response = client.get("/api/archive/day?day=2026-01-01", headers=AUTH)
     assert response.status_code == 200
     client.manager.archive_view.assert_called_once_with(date(2026, 1, 1))
+
+
+def test_archive_month_is_gateway_only_read_only_and_validated(client):
+    assert client.get("/api/archive/month?month=2024-02").status_code == 403
+    assert client.get("/api/archive/month", headers=AUTH).status_code == 400
+    for invalid in ("2024-2", "2024-02-01", "2024-13", "9999-12", "0001-01"):
+        assert client.get("/api/archive/month", params={"month": invalid}, headers=AUTH).status_code == 400
+    client.manager.archive_month.assert_not_called()
+
+    client.manager.archive_month.return_value = ["2024-02-01", "2024-02-29"]
+    response = client.get("/api/archive/month?month=2024-02", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json() == {"month": "2024-02", "days": ["2024-02-01", "2024-02-29"]}
+    assert response.headers["Cache-Control"] == "no-store"
+    client.manager.archive_month.assert_called_once_with(date(2024, 2, 1), date(2024, 2, 29))
+    client.manager.queue_day.assert_not_called()
+    client.manager.queue_historical.assert_not_called()
+
+
+def test_archive_month_clips_to_historical_day_bounds(client):
+    today = date.today()
+    response = client.get("/api/archive/month", params={"month": today.isoformat()[:7]}, headers=AUTH)
+    assert response.status_code == 200
+    client.manager.archive_month.assert_called_once_with(today.replace(day=1), today)
+
+    client.manager.archive_month.reset_mock()
+    earliest = today - timedelta(days=36500)
+    response = client.get("/api/archive/month", params={"month": earliest.isoformat()[:7]}, headers=AUTH)
+    assert response.status_code == 200
+    last = earliest.replace(day=monthrange(earliest.year, earliest.month)[1])
+    client.manager.archive_month.assert_called_once_with(earliest, last)

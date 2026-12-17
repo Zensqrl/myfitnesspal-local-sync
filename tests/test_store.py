@@ -85,6 +85,22 @@ def test_days_with_nutrition(store):
     assert store.days_with_nutrition("2026-07-01", "2026-07-04") == {"2026-07-01"}
 
 
+def test_days_with_daily_nutrition_include_zero_and_legacy_totals(store):
+    store.upsert_nutrition("2026-07-01", calories=125)
+    store.upsert_nutrition("2026-07-02", calories=0, protein=0, carbs=0, fat=0)
+    store.upsert_nutrition("2026-07-03", weight=150)
+    store.upsert_nutrition("2026-07-04", sugar=0)
+    store.upsert_nutrition("2026-07-05", goal_calories=2000)
+    store.upsert_nutrition("2026-07-06", calories=100)
+    store.record_sync_failure("2026-07-02", "synthetic failure")
+    assert store.days_with_daily_nutrition("2026-07-01", "2026-07-05") == {
+        "2026-07-01", "2026-07-02", "2026-07-04",
+    }
+    assert store.days_with_nutrition("2026-07-01", "2026-07-05") == {
+        "2026-07-01", "2026-07-02", "2026-07-03", "2026-07-04", "2026-07-05",
+    }
+
+
 def test_export_range_unions_sources(store):
     store.upsert_nutrition("2026-07-01", calories=2000.0)
     store.replace_diary("2026-07-02", [{"meal": "Lunch", "name": "Soup"}])

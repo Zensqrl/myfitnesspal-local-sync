@@ -523,6 +523,16 @@ class Onboarding:
                 "data": record if found else None, "sync": sync,
             }
 
+    def archive_month(self, start: date, end: date) -> list[str]:
+        username = auth.saved_username()
+        if not username:
+            return []
+        path = config.database_path(username)
+        if not path.is_file():
+            return []
+        with closing(Store(path, account_id=config.account_key(username))) as store:
+            return sorted(store.days_with_daily_nutrition(start.isoformat(), end.isoformat()))
+
 
 class AccountMismatch(RuntimeError):
     pass

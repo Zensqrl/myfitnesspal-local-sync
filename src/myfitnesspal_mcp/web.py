@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from calendar import monthrange
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 import hmac
 import os
 from pathlib import Path
+import re
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -87,7 +89,9 @@ def create_app(manager=None):
 
     async def status(request):
         result = manager.status()
-        result["today"] = await asyncio.to_thread(manager.archived_day, date.today())
+        today = date.today()
+        result["server_date"] = today.isoformat()
+        result["today"] = await asyncio.to_thread(manager.archived_day, today)
         return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     def historical_day(value):
@@ -105,6 +109,23 @@ def create_app(manager=None):
             return JSONResponse({"error": "Choose a valid historical date."}, status_code=400)
         result = await asyncio.to_thread(manager.archive_view, selected)
         return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    async def archive_month(request):
+        month = request.query_params.get("month", "")
+        try:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}", month):
+                raise ValueError()
+            first = date.fromisoformat(month + "-01")
+            last = first.replace(day=monthrange(first.year, first.month)[1])
+            today = date.today()
+            start = max(first, today - timedelta(days=36500))
+            end = min(last, today)
+            if start > end:
+                raise ValueError()
+        except ValueError:
+            return JSONResponse({"error": "Choose a valid historical month."}, status_code=400)
+        days = await asyncio.to_thread(manager.archive_month, start, end)
+        return JSONResponse({"month": month, "days": days}, headers={"Cache-Control": "no-store"})
 
     async def authorize_browser(request):
         # Gateway already authenticated the administrator. Also require an active
@@ -208,6 +229,7 @@ def create_app(manager=None):
     app = Starlette(routes=[
         Route("/healthz", health), Route("/", asset), Route("/assets/{name}", asset),
         Route("/api/status", status), Route("/api/archive/day", archive_day),
+        Route("/api/archive/month", archive_month),
         Route("/api/browser/authorize", authorize_browser),
         Route("/api/{action}", action, methods=["POST"]),
         Mount("/", app=mcp.streamable_http_app()),
