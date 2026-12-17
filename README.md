@@ -1,4 +1,4 @@
-# myfitnesspal-mcp
+# MyFitnessPal Local Sync
 
 Connect MyFitnessPal to Claude or any MCP client. Log meals by talking, search
 the food database with macros, track trends, and export nutrition history from
@@ -234,8 +234,8 @@ application-created subdirectories.
 ## Development
 
 ```bash
-git clone https://github.com/zensqrl/MyFitnessPal-mcp
-cd myfitnesspal-mcp
+git clone https://github.com/Zensqrl/myfitnesspal-local-sync
+cd myfitnesspal-local-sync
 uv sync --extra autorefresh
 uv run pytest
 ```
