@@ -1,6 +1,6 @@
 # Personal Dashboard v0.1 — MyFitnessPal MCP handoff
 
-Last updated: 2026-12-09 (America/New_York)
+Last updated: 2026-12-17 (America/New_York)
 Repository: https://github.com/Zensqrl/myfitnesspal-mcp
 Readiness: IN_PROGRESS
 
@@ -8,12 +8,18 @@ Readiness: IN_PROGRESS
 
 Provide locally cached nutrition to Home Assistant. On December 9, the repaired dashboard showed PASS with fresh data after a manual desktop reconnect. The published archive and diary-repair source still needs authenticated acceptance on a verified candidate.
 
+## December 17 deployed candidate
+
+- Labtop now runs the app image `myfitnesspal-mcp-app:labtop-f3e4e97ae1bb`, sealed from `f3e4e97ae1bbfacaa80fedb040de57fac0e4d348`. App and existing browser were healthy; the browser and gateway identities, HTTPS/admin protection, HA-only MCP route and internal MCP tools passed verification. The authenticated HA Nutrition Test read the candidate and showed the owner-accepted incomplete upstream baseline. Maintenance Mode was verified OFF at 2:28:43 p.m. EST.
+- The verified private backup is `/opt/myfitnesspal-mcp/backups/20261217T192745Z`. The prior app image/source, durable Compose override and original app/browser state are retained under `backups/rollout-f3e4e97ae1bb-r2`. The initial verifier rejected a legitimate inactive archive without a principal marker; the approved rollback restored the old image before state replacement. Count-only diagnostics confirmed both SQLite and saved-account bindings. The revised verifier passed on the fresh backup, and candidate activation succeeded.
+- Site-specific execution and rollback evidence resides in `home-infrastructure/docs/myfitnesspal/labtop-rollout.md` and `general-info.md`. The running app uses the sealed source revision above. Session renewal, reconnect UI, archive utilities and day-boundary freshness require live acceptance against the real account. [SH-32](https://app.todoist.com/app/task/6hc4cV6p6hwJfh4v) and [SH-35](https://app.todoist.com/app/task/6hc4cVJC7hCV99jv) track those outcomes.
+
 ## December 9 session and setup candidate
 
 - The reconnect form puts the profile username, masked token and import action together. The desktop import and embedded browser controls passed synthetic Chromium checks.
-- The Labtop sync worker adapts [upstream session renewal](https://github.com/Mason-Levyy/myfitnesspal-mcp/pull/50). It captures eligible cookies reissued during account validation and periodically attempts renewal for the bound principal. It keeps saved credentials on unconfirmed renewal, rejects a superseded credential snapshot and reports the result in setup. These changes are local candidate source.
+- The Labtop sync worker adapts [upstream session renewal](https://github.com/Mason-Levyy/myfitnesspal-mcp/pull/50). It captures eligible cookies reissued during account validation and periodically attempts renewal for the bound principal. It keeps saved credentials on unconfirmed renewal, rejects a superseded credential snapshot and reports the result in setup. These changes are deployed in the December 17 candidate.
 - The recovered backup passed a disposable app, Playwright and Caddy restore and state rollback. The approved rollout can hold both writers stopped after the private backup, retain their exact original state and run the candidate against verified copies. See the [backup and restore runbook](docs/backup-restore.md).
-- Current Labtop image provenance, missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). Live automatic renewal and post-restart persistence require an approved rollout.
+- Historical Labtop image provenance, the original missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). The current app now uses the durable retry override; live automatic renewal and post-restart persistence remain acceptance work.
 
 ## September delivery evidence
 
@@ -42,11 +48,11 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 
 ## Remaining coding, testing and deployment
 
-1. After the approved rollout, live-test a small cached range (skip), a small forced range, backfill progress/cancellation, and both viewer tabs. Confirm the deployed UI from desktop and mobile.
+1. Live-test a small cached range (skip), a small forced range, backfill progress/cancellation, and both viewer tabs. Confirm the deployed UI from desktop and mobile.
 2. Verify the saved session, archive and diary route after the next agreed recovery test.
 3. Test token renewal/expiry and reconnect end to end, including live import/lease cleanup. Verify scheduled refresh across a day boundary and recovery from stale/error states.
 4. Validate setup diary-username correction on the approved candidate.
-5. Take and verify the protected Labtop backup before the app-only rollout. Publish the feature after acceptance and separate authorization.
+5. Preserve the verified Labtop backup and rollback checkpoint. Publish the feature after acceptance and separate authorization.
 
 ## Deferred / optional
 
@@ -55,7 +61,7 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 
 ## Actions needed from user
 
-- Review the exact Labtop backup, app replacement, rollback sequence and maintenance duration before approving execution.
+- Confirm the deployed setup page and complete desktop-session reconnect if required. Verify the HA Nutrition Test reads complete, fresh data after reconnect.
 
 ## Maintenance
 
