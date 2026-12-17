@@ -62,7 +62,7 @@ The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive 
 1. Verify scheduled refresh across local midnight and end-to-end saved-session continuity after an agreed Ubuntu recovery check. The live app restart, automatic renewal, manual reconnect, archive preservation, route repair and genuine empty-day acceptance have passed.
 2. Preserve both verified Labtop backup and rollback checkpoints. The local publication-review branch combines verified GitHub main `debd33ff5e822316bcbbf613bdcbd4737d1a0fd9` with the accepted deployment branch `fix/explicit-empty-diary-totals` at `7d2de8146043ee8ce433e61448879fbba40c4ec3`. The release review includes the deployed implementation and current CI dependency fix. Actual source publication follows the remaining acceptance and separate authorization under [SH-34](https://app.todoist.com/app/task/6hc4cVFgQJxvrrGM).
 
-Local publication-review validation on December 17 passed 233 Python tests on Python 3.13 for macOS. The three Linux-only checkpoint tests skipped there all passed separately in the exact deployed amd64 image with networking disabled and disposable synthetic state. Seven dashboard tests, setup JavaScript and deployment shell syntax, and version consistency also passed. The staged tree matches deployed commit `5e1d0486e6c357189df656fd9460cb965aebc1e0` except for README, project-status documentation, and the corrected CI dependency command. Hosted CI of the integrated revision remains pending publication approval.
+Local publication-review validation on December 17 passed 233 Python tests each on Python 3.13 and Python 3.10.20 for macOS. The three Linux-only checkpoint tests skipped there all passed separately in the exact deployed amd64 image with networking disabled and disposable synthetic state. Seven dashboard tests, setup JavaScript and deployment shell syntax, and version consistency also passed. The staged tree matches deployed commit `5e1d0486e6c357189df656fd9460cb965aebc1e0` except for README, project-status documentation, and the corrected CI dependency command. Hosted CI of the integrated revision remains pending publication approval.
 
 ## Deferred / optional
 
@@ -71,7 +71,7 @@ Local publication-review validation on December 17 passed 233 Python tests on Py
 
 ## Actions needed from user
 
-- Await the next local day boundary for scheduled refresh acceptance. Coordinate any deliberate Ubuntu recovery retest and eventual publication approval.
+- A one-time local Codex follow-up is scheduled for December 18 at 12:20 a.m. EST for the natural day-boundary acceptance, subject to machine availability. Coordinate any deliberate Ubuntu recovery retest and eventual publication approval.
 
 ## Maintenance
 
