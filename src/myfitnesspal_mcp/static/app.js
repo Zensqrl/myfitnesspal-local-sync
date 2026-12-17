@@ -355,8 +355,10 @@ function renderRich(payload) {
     ['Calories', 'calories', 'kcal'], ['Protein', 'protein', 'g'],
     ['Carbohydrates', 'carbohydrates', 'g'], ['Fat', 'fat', 'g']
   ]) {
-    const total = totals[key] ?? (key === 'carbohydrates' ? totals.carbs : null);
-    const target = goals[key] ?? (key === 'carbohydrates' ? goals.carbs : null);
+    // Older archives store daily totals only in the individual SQLite columns.
+    const column = key === 'carbohydrates' ? 'carbs' : key;
+    const total = totals[key] ?? totals[column] ?? nutrition[column];
+    const target = goals[key] ?? goals[column] ?? (key === 'calories' ? nutrition.goal_calories : null);
     nutritionList.append(textElement('li',
       `${label}: ${displayValue(total, unit)} · target ${displayValue(target, unit)}`));
   }
