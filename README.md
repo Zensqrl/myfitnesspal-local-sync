@@ -1,4 +1,9 @@
-# myfitnesspal-mcp
+# MyFitnessPal Local Sync
+
+Synchronize MyFitnessPal nutrition into a local, account-scoped archive for
+Home Assistant and other integrations. The service retains its MCP interface
+for compatible clients and originated from
+[Mason-Levyy/myfitnesspal-mcp](https://github.com/Mason-Levyy/myfitnesspal-mcp).
 
 ### Diary username correction
 
@@ -508,8 +513,8 @@ layout also works with `MFP_MCP_DATA_DIR=/data`.
 ## Development
 
 ```bash
-git clone https://github.com/zensqrl/MyFitnessPal-mcp
-cd myfitnesspal-mcp
+git clone https://github.com/Zensqrl/myfitnesspal-local-sync
+cd myfitnesspal-local-sync
 uv python pin 3.13
 uv sync --extra autorefresh
 uv run pytest

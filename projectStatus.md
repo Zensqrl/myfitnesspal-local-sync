@@ -1,7 +1,7 @@
-# Personal Dashboard v0.1 — MyFitnessPal MCP handoff
+# Personal Dashboard v0.1 — MyFitnessPal Local Sync handoff
 
 Last updated: 2026-09-20 (America/New_York)
-Repository: https://github.com/Zensqrl/myfitnesspal-mcp
+Repository: https://github.com/Zensqrl/myfitnesspal-local-sync
 Readiness: IN_PROGRESS
 
 ## Goal and status
