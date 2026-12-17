@@ -1,11 +1,91 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyFitnessPal connection</title><link rel="stylesheet" href="/assets/style.css"><script src="/assets/app.js" defer></script></head>
+<title>MyFitnessPal Local Sync</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/app.js" defer></script></head>
 <body><main>
-<header><h1>MyFitnessPal</h1><p>Connect your account to your local nutrition archive.</p></header>
+<header class="row">
+  <h1>MyFitnessPal Local Sync</h1>
+  <strong id="state">Connecting…</strong>
+</header>
+<section class="row banner" aria-live="polite">
+  <div><h2 id="headline">Checking the archive…</h2>
+    <p id="freshness"></p><p id="detail"></p>
+  </div>
+  <button id="sync" class="mutating primary" disabled>Sync today</button>
+  <button id="connect" class="primary" hidden>Reconnect</button>
+</section>
+<nav aria-label="Local Sync">
+  <a href="#overview">Overview</a>
+  <a href="#archive">Archive</a>
+  <a href="#jobs">Sync jobs</a>
+  <a href="#activity">Activity</a>
+  <a href="#settings">Settings</a>
+</nav>
+<p role="status" id="message"></p>
+<div id="dashboard" class="columns">
+  <section aria-label="Archive calendar">
+    <div class="row">
+      <div><h2 id="month"></h2><p id="coverage" role="status"></p></div>
+      <div class="controls">
+        <button id="previous" disabled aria-label="Previous month">‹</button>
+        <button id="today">Today</button>
+        <button id="next" disabled aria-label="Next month">›</button>
+      </div>
+    </div>
+    <div class="week" aria-hidden="true">
+      <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+    </div>
+    <div id="days" aria-labelledby="month" role="group"></div>
+    <button id="retry" hidden>Reload calendar</button>
+    <div class="row legend"><span>● Saved</span><span>○ Missing</span><span>Dimmed · Future</span></div>
+  </section>
+  <aside>
+    <section>
+      <h2 id="selection"></h2>
+      <p id="availability" role="status"></p>
+      <button id="view" hidden>View archived day →</button>
+      <button id="fill" class="utility-mutating" hidden>Sync this date</button>
+      <a href="#jobs" id="track" hidden>Track sync job →</a>
+    </section>
+    <section id="summary">
+      <div class="row"><h2>Recent activity</h2><a href="#activity">View all →</a></div>
+      <div id="recent"></div>
+    </section>
+    <section id="viewer" hidden>
+<form id="archive-form" class="archive-form"><label for="archive-date">Archive date</label><input id="archive-date" name="day" type="date" required><button type="submit">Load archived date</button></form>
+<div id="archive-result" hidden><div class="view-tabs" role="group" aria-label="Archive data view"><button id="show-rich" type="button" aria-pressed="true">Rich view</button><button id="show-raw" type="button" aria-pressed="false">Raw JSON</button><button id="copy-json" type="button">Copy JSON</button></div>
+<div id="archive-rich"></div><pre id="archive-raw" hidden></pre></div></section>
 
-<section aria-live="polite"><h2 id="state">Loading…</h2><p id="detail"></p><p id="freshness"></p><p id="session-renewal" hidden></p><p id="message"></p></section>
 
+  </aside>
+</div>
+<div id="job-panel" hidden>
+<section><div id="job" hidden><h3>Historical synchronization</h3><progress id="job-progress" max="1" value="0"></progress><p id="job-detail"></p><button id="cancel-utility">Cancel after current date</button></div>
+<h2>Sync jobs</h2>
+<p>Use server dates. Saved days are skipped unless you force a refresh.</p>
+<div class="utility-grid">
+<form id="backfill-form"><h3>Backfill from a date</h3><p>Synchronize every date from the selected start through today.</p>
+<label for="backfill-start">Start date</label><input id="backfill-start" name="start" type="date" required>
+<label class="check"><input id="backfill-force" type="checkbox"> Force resync completed dates</label>
+<button class="utility-mutating" type="submit">Start backfill</button></form>
+
+<form id="range-form"><h3>Sync a date range</h3><p>Both the begin and end dates are included.</p>
+<label for="range-start">Begin date</label><input id="range-start" name="start" type="date" required>
+<label for="range-end">End date</label><input id="range-end" name="end" type="date" required>
+<p id="range-count" class="secondary"></p>
+<label class="check"><input id="range-force" type="checkbox"> Force resync completed dates</label>
+<button class="utility-mutating" type="submit">Start range sync</button></form>
+</div></section>
+
+
+</div>
+<section id="log-panel" hidden>
+<h2>Activity</h2><p>Latest events first. Activity clears when the app restarts.</p>
+<pre id="activity-log"></pre>
+</section>
+<div id="account" hidden>
+<section><h2>Account</h2><p id="identity"></p><p id="session-renewal" hidden></p></section>
 <section id="desktop-session" aria-labelledby="desktop-session-title">
 <h2 id="desktop-session-title">Reconnect with a desktop session</h2>
 <p>Sign in to <a href="https://www.myfitnesspal.com/" target="_blank" rel="noopener noreferrer">MyFitnessPal in your regular browser</a>. Use this method if the embedded browser gets stuck on human verification.</p>
@@ -43,34 +123,12 @@
 </div>
 </section>
 
-<nav aria-label="Connection actions"><button id="sync" class="mutating">Sync today</button><button id="disconnect" class="mutating">Disconnect</button></nav>
-
 <section><h2>Diary username repair</h2><p>If diary pages use the wrong username after a successful connection, enter the MyFitnessPal username you verified on your profile. This changes only the route for your own diary. It does not rename the saved account, credentials, or archive. A current MyFitnessPal session and matching account identity are required.</p>
 <form id="diary-repair-form"><label for="diary-username">Verified MyFitnessPal username (not email)</label><input id="diary-username" autocomplete="off" maxlength="128" required><button class="mutating" type="submit">Save diary username</button></form></section>
 
-<section><h2>Activity</h2><p>Recent safe server activity; clears when the app restarts. Tokens and diary contents are never logged here.</p>
-<div id="job" hidden><h3>Historical synchronization</h3><progress id="job-progress" max="1" value="0"></progress><p id="job-detail"></p><button id="cancel-utility">Cancel after current date</button></div>
-<pre id="activity" role="log" aria-live="polite">Waiting for server status...</pre></section>
 
-<section><h2>Historical synchronization</h2><p>Dates are interpreted in the server timezone. Completed cached dates are skipped unless force is selected.</p>
-<div class="utility-grid">
-<form id="backfill-form"><h3>Backfill from a date</h3><p>Synchronize every date from the selected start through today.</p>
-<label for="backfill-start">Start date</label><input id="backfill-start" name="start" type="date" required>
-<label class="check"><input id="backfill-force" type="checkbox"> Force resync completed dates</label>
-<button class="utility-mutating" type="submit">Start backfill</button></form>
-
-<form id="range-form"><h3>Sync a date range</h3><p>Both the begin and end dates are included.</p>
-<label for="range-start">Begin date</label><input id="range-start" name="start" type="date" required>
-<label for="range-end">End date</label><input id="range-end" name="end" type="date" required>
-<p id="range-count" class="secondary"></p>
-<label class="check"><input id="range-force" type="checkbox"> Force resync completed dates</label>
-<button class="utility-mutating" type="submit">Start range sync</button></form>
-</div></section>
-
-<section><h2>Archive day viewer</h2><p>Read the canonical local database record without contacting MyFitnessPal.</p>
-<form id="archive-form" class="archive-form"><label for="archive-date">Archive date</label><input id="archive-date" name="day" type="date" required><button type="submit">Load archived date</button></form>
-<div id="archive-result" hidden><div class="view-tabs" role="group" aria-label="Archive data view"><button id="show-rich" type="button" aria-pressed="true">Rich view</button><button id="show-raw" type="button" aria-pressed="false">Raw JSON</button><button id="copy-json" type="button">Copy JSON</button></div>
-<div id="archive-rich"></div><pre id="archive-raw" hidden></pre></div></section>
-
-<p>Your archive stays on this server. Disconnecting removes local login access and retains archived data.</p>
+<section><h2>Disconnect account</h2>
+<p>Disconnecting removes local login access and retains archived data.</p>
+<button class="mutating" id="disconnect">Disconnect</button></section>
+</div>
 </main></body></html>

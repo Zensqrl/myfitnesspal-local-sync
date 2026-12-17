@@ -28,7 +28,7 @@ credentials. Chromium runs as a non-root user with its sandbox enabled.
 
 Setup shows two connection methods near the top of the page. If the embedded
 browser stalls on human verification, sign in to MyFitnessPal in a regular
-desktop browser. Use **Reconnect with a desktop session** on the local setup
+desktop browser. Use **Settings → Reconnect with a desktop session** on the local setup
 page, enter the MyFitnessPal profile username if needed, paste the session
 token into the masked field, then select **Import desktop session**. Watch
 the connection status and Activity for validation and the first sync. A

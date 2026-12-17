@@ -8,6 +8,12 @@ Readiness: IN_PROGRESS
 
 Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. The remaining v0.1 checks are scheduled refresh across local midnight and end-to-end Ubuntu reboot recovery, followed by authorized source publication.
 
+## December 17 Local Sync dashboard candidate
+
+The local dashboard branch adds five tabs and a persistent status header. The setup-only monthly coverage query reads saved daily nutrition, including zeros, from the account archive. Date selection supports local inspection and a one-day gap sync. The browser uses the server date for rollover. The deployed baseline is still `5e1d048`. The dashboard requires an approved app rollout and live acceptance.
+
+Local validation passed 240 Python tests on macOS with three Linux-only skips, seven HA card tests and Chromium checks at 1280, 390 and 320 pixels. Synthetic browser checks exercised all tabs, saved zeros, missing-day sync, month navigation, rich and JSON views, reconnect and token clearing. Preserve the separate midnight, full boot and publication checks.
+
 ## December 17 initial integrated deployment
 
 - Labtop first deployed the app image `myfitnesspal-mcp-app:labtop-f3e4e97ae1bb`, sealed from `f3e4e97ae1bbfacaa80fedb040de57fac0e4d348`. App and existing browser were healthy; the browser and gateway identities, HTTPS/admin protection, HA-only MCP route and internal MCP tools passed verification. The authenticated HA Nutrition Test read the candidate and showed the owner-accepted incomplete upstream baseline. Maintenance Mode was verified OFF at 2:28:43 p.m. EST.

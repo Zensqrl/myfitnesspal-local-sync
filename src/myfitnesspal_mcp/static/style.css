@@ -1,36 +1,76 @@
-:root{color-scheme:light dark;font-family:system-ui,sans-serif}
-body{margin:0;background:#112028;color:#e7f1ee}
-main{max-width:1100px;margin:auto;padding:32px 20px}
-h1{font-size:2.5rem;margin-bottom:8px}
-h2,h3,h4,h5{line-height:1.25}
-a{color:#a6ead1}
-section,details{background:#1b303a;border:1px solid #36505a;border-radius:12px;padding:20px;margin:20px 0}
-form{min-width:0}
-#desktop-session-form,#login>input{max-width:40rem}
-.field-help{color:#b8c9c5;margin:-10px 0 16px}
-.token-guide{max-width:40rem;padding:12px}
-.token-guide summary{cursor:pointer}
-.token-guide code{overflow-wrap:anywhere}
-#desktop-feedback:empty{margin:0}
-.utility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.utility-grid form{border:1px solid #36505a;border-radius:10px;padding:16px}
-button{background:#99e3c0;color:#10251d;border:0;border-radius:7px;padding:12px 18px;margin:6px 8px 6px 0;cursor:pointer;font:inherit;min-height:44px}
-button:disabled{opacity:.5;cursor:wait}
-button[aria-pressed=true]{outline:3px solid #e7f1ee}
-input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;font:inherit;min-height:44px}
-label{font-weight:600}
-label.check{display:flex;align-items:center;gap:10px;font-weight:400;margin:12px 0}
-label.check input{display:inline;width:auto;margin:0;min-height:auto}
-iframe{width:100%;height:650px;border:0;background:#111}
-p,li{line-height:1.6}
-#message{color:#f6dca2}
-#activity,#archive-raw{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;background:#102129;padding:14px;border-radius:8px}
-#job{border-left:4px solid #99e3c0;padding-left:14px;margin-bottom:16px}
-progress{width:100%;height:18px}
-.archive-form{display:grid;grid-template-columns:minmax(180px,1fr) auto;align-items:end;gap:12px}
-.archive-form label{grid-column:1/-1}
-.archive-form input,.archive-form button{margin:0}
-.view-tabs{margin:16px 0}
-.secondary,.empty{color:#b8c9c5}
-[hidden]{display:none!important}
-@media(max-width:700px){main{padding:20px 12px}h1{font-size:2rem}.utility-grid,.archive-form{grid-template-columns:1fr}.archive-form label{grid-column:auto}section,details{padding:16px}iframe{height:560px}}
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  --mint: #97edc5;
+  --muted: #b3c5cd;
+  --line: #354853;
+  --panel: #17252e;
+  --gold: #ffd29a;
+}
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: #0e171e; color: #f2f7f9; overflow-wrap: anywhere }
+main { max-width: 1100px; margin: auto; padding: 24px }
+h1,h2,h3,h4,h5 { margin: 0; line-height: 1.3; letter-spacing: -.025em }
+h1 { font-size: 1.45rem }
+h2 { font-size: 1.2rem }
+h3,h4,h5 { font-size: 1rem; margin: 12px 0 }
+p { margin: 8px 0 14px; color: var(--muted) }
+p:empty,[hidden] { display: none !important }
+a,#state,.legend span:first-child { color: var(--mint) }
+#message,#state.warning,#disconnect { color: var(--gold) }
+section,details,.utility-grid form {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.row,.controls,nav,.view-tabs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.row { justify-content: space-between }
+.banner { margin: 20px 0 0; background: linear-gradient(115deg,#193932,#172b30); border-color: #295047 }
+.banner h2 { font-size: clamp(1.25rem,3vw,1.65rem) }
+.banner p,#coverage { margin: 4px 0 0 }
+nav { gap: 26px; border-bottom: 1px solid var(--line); margin-bottom: 20px }
+nav a { padding: 16px 0 12px; text-decoration: none; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent }
+nav a[aria-current] { border-color: var(--mint); color: var(--mint) }
+button,input {
+  color: inherit; font: inherit; background: transparent; border: 1px solid #526874;
+  min-height: 44px; padding: 9px 14px; border-radius: 9px; max-width: 100%;
+}
+button,summary { cursor: pointer; font-weight: 600 }
+button:disabled { opacity: .45; cursor: default }
+button:enabled:hover { border-color: var(--mint) }
+button[aria-pressed=true] { outline: 2px solid white; outline-offset: 1px }
+:focus-visible { outline: 3px solid var(--gold) !important; outline-offset: 2px }
+.primary,button[type=submit],#fill { background: var(--mint); color: #10342b; border-color: transparent }
+.columns,.utility-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start }
+.week,#days { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; text-align: center }
+.week,.legend,#coverage,time,.field-help { color: var(--muted); font-size: .875rem }
+.week { margin: 20px 0 8px }
+#days button { border-color: transparent; padding: 0; position: relative; font-variant-numeric: tabular-nums }
+#days button:enabled:hover { border-color: white }
+#days .saved { background: #225745; color: #c3ffde }
+.saved::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2px); width: 4px; height: 4px; background: currentColor; border-radius: 50% }
+.legend,.view-tabs { margin-top: 16px }
+#recent div { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px }
+time,#track { display: block }
+#account form { max-width: 42rem }
+input { display: block; width: 100%; margin: 6px 0 14px; background: #0e171e }
+.check { display: flex; align-items: center; gap: 10px; margin: 16px 0 }
+.check input { width: auto; min-height: auto; margin: 0 }
+iframe { width: 100%; height: 650px; border: 0 }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #102129; padding: 14px; border-radius: 8px }
+progress { width: 100%; accent-color: var(--mint) }
+#job { border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 16px }
+@media(max-width: 760px) {
+  main { padding: 14px }
+  section,details,.utility-grid form { padding: 14px }
+  .columns,.utility-grid { grid-template-columns: 1fr; gap: 0 }
+  h1 { font-size: 1.15rem }
+  nav { gap: 4px; justify-content: space-between; font-size: .83rem }
+  .week,#days { gap: 4px }
+  .controls { gap: 4px }
+  .controls button { padding: 0 10px; min-width: 40px }
+  .banner { margin-top: 12px }
+  iframe { height: 560px }
+}

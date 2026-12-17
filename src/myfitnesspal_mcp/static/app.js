@@ -2,7 +2,7 @@ const el = id => document.getElementById(id);
 let browserOpen = false;
 let archiveData = null;
 let actionPending = false;
-let statusWorking = false;
+let statusWorking = true;
 
 function updateMutatingState() {
   for (const button of document.querySelectorAll('.mutating,.utility-mutating')) {
@@ -10,11 +10,213 @@ function updateMutatingState() {
   }
 }
 
-function localIsoDate(value = new Date()) {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+let today = '';
+let earliest = '';
+let selected = '';
+let account;
+let coverage = null;
+let monthRequest = 0;
+let dayRequest = 0;
+let statusRequest = 0;
+let lastChange = '';
+let canSync = false;
+let page = 'overview';
+
+function dayDate(day) {
+  return new Date(day + 'T12:00:00Z');
+}
+
+function formatDate(day, options) {
+  return dayDate(day).toLocaleDateString('en-US', {timeZone: 'UTC', ...options});
+}
+
+function shiftMonth(amount) {
+  const date = dayDate(selected);
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
+function renderSelection() {
+  if (!selected) return;
+  el('selection').textContent = formatDate(selected, {dateStyle: 'long'});
+  const saved = coverage?.has(selected);
+  el('availability').textContent = !coverage ? 'Coverage unavailable'
+    : saved ? '✓ Nutrition saved' : 'No saved nutrition for this date.';
+  el('fill').hidden = saved !== false || !canSync;
+  el('view').hidden = page === 'archive' || !saved;
+  for (const button of el('days').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.day === selected));
+  }
+}
+
+async function loadMonth() {
+  const request = ++monthRequest;
+  const month = selected.slice(0, 7);
+  const first = dayDate(month + '-01');
+  const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth()+1, 0)).getUTCDate();
+
+  el('month').textContent = formatDate(selected, {year:'numeric', month:'long'});
+  el('previous').disabled = month <= earliest.slice(0,7);
+  el('next').disabled = month >= today.slice(0,7);
+  el('retry').hidden = true;
+  if (!coverage) {
+    el('days').replaceChildren();
+    el('coverage').textContent = 'Loading calendar…';
+  }
+  try {
+    const response = await fetch('/api/archive/month?month=' + month, {cache:'no-store'});
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (request !== monthRequest) return;
+    if (data.month !== month || !Array.isArray(data.days)) throw new Error();
+    coverage = new Set(data.days);
+    const grid = document.createDocumentFragment();
+    let available = 0;
+    for (let i = 0; i < first.getUTCDay(); i++) grid.append(document.createElement('span'));
+    for (let i = 1; i <= count; i++) {
+      const day = month + '-' + String(i).padStart(2,'0');
+      const saved = coverage.has(day);
+      const button = textElement('button', i, saved ? 'saved' : '');
+      button.dataset.day = day;
+      button.disabled = day > today || day < earliest;
+      if (!button.disabled) available++;
+      const label = button.disabled ? 'unavailable' : saved ? 'nutrition saved' : 'missing nutrition';
+      button.setAttribute('aria-label', day + ', ' + label);
+      if (day === today) button.setAttribute('aria-current','date');
+      grid.append(button);
+    }
+    const focusDay = document.activeElement.dataset.day;
+    el('days').replaceChildren(grid);
+    if (focusDay) el('days').querySelector('[data-day="' + focusDay + '"]')?.focus({preventScroll:true});
+    el('coverage').textContent = coverage.size + ' of ' + available + ' days saved';
+  } catch {
+    if (request !== monthRequest) return;
+    coverage = null;
+    el('days').replaceChildren();
+    el('coverage').textContent = 'Could not read archive coverage.';
+    el('retry').hidden = false;
+  }
+  renderSelection();
+}
+
+function selectDay(day) {
+  if (!today) return;
+  if (day < earliest) day = earliest;
+  const changed = selected.slice(0,7) !== day.slice(0,7);
+  selected = day;
+  el('archive-date').value = day;
+  el('track').hidden = true;
+  if (changed) coverage = null;
+  if (!coverage) loadMonth();
+  renderSelection();
+  if (page === 'archive') loadArchive(day);
+}
+
+function navigate() {
+  const hash = location.hash || '#overview';
+  const links = [...document.querySelectorAll('nav a')];
+  page = hash === '#desktop-session' ? 'settings'
+    : links.some(link => link.hash === hash) ? hash.slice(1) : 'overview';
+  for (const link of links) {
+    if (link.hash === '#' + page) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  el('dashboard').hidden = !['archive','overview'].includes(page);
+  el('summary').hidden = page !== 'overview';
+  el('viewer').hidden = page !== 'archive';
+  el('job-panel').hidden = page !== 'jobs';
+  el('log-panel').hidden = page !== 'activity';
+  el('account').hidden = page !== 'settings';
+  if (page !== 'settings') el('cookie').value = '';
+  if (page !== 'archive') dayRequest++;
+  el('message').textContent = '';
+  if (selected && !el('dashboard').hidden) selectDay(selected);
+  if (hash === '#desktop-session') el('desktop-username').focus();
+  else if (page === 'settings' && browserOpen) el('finish').focus();
+  else window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', navigate);
+el('previous').onclick = () => selectDay(shiftMonth(-1));
+el('next').onclick = () => selectDay(shiftMonth(1));
+el('today').onclick = () => selectDay(today);
+el('retry').onclick = loadMonth;
+el('days').onclick = event => {
+  if (event.target.dataset.day) selectDay(event.target.dataset.day);
+};
+el('view').onclick = () => { location.hash = 'archive'; };
+el('connect').onclick = () => {
+  location.hash = browserOpen ? 'settings' : 'desktop-session';
+  navigate();
+  if (browserOpen) el('finish').focus();
+};
+el('fill').onclick = async () => {
+  const day = selected;
+  if (await action('sync-range', {start: day, end: day, force:false}) && day === selected) {
+    el('track').hidden = false;
+  }
+};
+
+function renderStatus(s) {
+  const changedAccount = account !== s.username;
+  if (changedAccount) {
+    account = s.username;
+    dayRequest++;
+    monthRequest++;
+    archiveData = null;
+    coverage = null;
+    el('archive-result').hidden = true;
+    el('archive-rich').replaceChildren();
+    el('archive-raw').textContent = '';
+  }
+  canSync = s.connected && !s.reconnect_required && !s.browser_open;
+  el('state').className = canSync ? '' : 'warning';
+  el('state').textContent = s.reconnect_required ? 'Reconnect required' : s.connected ? '✓ Connected' : 'Disconnected';
+  el('identity').textContent = s.username || 'No account selected';
+  el('sync').hidden = !canSync;
+  el('connect').hidden = canSync;
+  el('connect').textContent = s.browser_open ? 'Resume sign-in' : s.reconnect_required ? 'Reconnect' : 'Connect account';
+  const stamp = s.today?.retrieved_at;
+  el('headline').textContent = s.browser_open ? 'Browser sign-in in progress'
+    : !canSync ? 'Connect to sync your diary'
+    : !stamp ? 'Today’s diary has yet to sync'
+    : s.today.stale ? 'Today’s diary needs a refresh' : 'Today’s diary is up to date';
+  el('freshness').textContent = stamp
+    ? 'Last successful fetch · ' + new Date(stamp).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'})
+    : '';
+  el('detail').textContent = s.busy ? 'Working · ' + s.busy : s.queued ? 'Request queued' : s.message || '';
+  const activity = [...(s.activity || [])].reverse();
+  const log = activity.map(item => new Date(item.time).toLocaleTimeString() + ' ' + item.message).join('\n') || 'No recent activity.';
+  if (el('activity-log').textContent !== log) {
+    el('activity-log').textContent = log;
+    el('recent').replaceChildren();
+    for (const item of activity.slice(0,3)) {
+      const row = textElement('div',item.message);
+      row.append(textElement('time',new Date(item.time).toLocaleTimeString()));
+      el('recent').append(row);
+    }
+    if (!activity.length) el('recent').textContent = log;
+  }
+  const change = JSON.stringify([stamp, s.job?.processed, s.job?.state, s.job?.finished_at, s.server_date]);
+  if (today !== s.server_date || changedAccount) {
+    const followToday = !selected || selected === today || changedAccount;
+    if (!today || el('range-end').value === today) el('range-end').value = s.server_date;
+    today = s.server_date;
+    earliest = new Date(dayDate(today).getTime() - 36500 * 86400000).toISOString().slice(0, 10);
+    for (const input of document.querySelectorAll('input[type=date]')) {
+      input.min = earliest;
+      input.max = today;
+    }
+    coverage = null;
+    selectDay(followToday ? today : selected);
+    updateRangeCount();
+  } else if (change !== lastChange) {
+    loadMonth();
+    if (page === 'archive') loadArchive(selected);
+  }
+  lastChange = change;
+  renderSelection();
 }
 
 function inclusiveCount(start, end) {
@@ -39,19 +241,13 @@ function renderJob(job) {
 }
 
 async function refresh() {
+  const request = ++statusRequest;
   try {
     const response = await fetch('/api/status', {cache: 'no-store'});
     if (!response.ok) throw new Error('Cannot read server status.');
     const s = await response.json();
-    el('state').textContent = s.reconnect_required ? 'Reconnect required' : s.connected ? 'Connected' : 'Not connected';
-    el('detail').textContent = [s.username, s.busy ? `Working: ${s.busy}` : 'Ready'].filter(Boolean).join(' · ');
-    el('message').textContent = s.message;
-    el('activity').textContent = (s.activity || []).map(item =>
-      `${new Date(item.time).toLocaleTimeString()} ${item.message}`
-    ).join('\n') || 'No activity since server startup.';
-    el('freshness').textContent = s.today?.retrieved_at
-      ? `Today last retrieved: ${new Date(s.today.retrieved_at).toLocaleString()}`
-      : 'Today has not been archived yet.';
+    if (request !== statusRequest) return;
+    renderStatus(s);
     const renewal = s.session_renewal;
     const renewalMessage = {
       renewed: 'Session renewed',
@@ -74,7 +270,13 @@ async function refresh() {
     statusWorking = Boolean(s.busy || s.queued);
     updateMutatingState();
   } catch (error) {
-    el('message').textContent = error.message;
+    if (request !== statusRequest) return;
+    el('state').textContent = 'Status unavailable';
+    el('headline').textContent = 'Cannot reach Local Sync';
+    el('freshness').textContent = '';
+    el('detail').textContent = 'Retrying…';
+    statusWorking = true;
+    updateMutatingState();
   }
 }
 
@@ -91,6 +293,7 @@ async function action(name, data = {}) {
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || 'Request failed.');
+    el('message').textContent = '';
     await refresh();
     return true;
   } catch (error) {
@@ -202,26 +405,23 @@ function setArchiveView(raw) {
 }
 
 async function loadArchive(day) {
-  el('message').textContent = 'Reading local archive...';
+  const request = ++dayRequest;
+  el('archive-result').hidden = true;
+  archiveData = null;
   try {
     const response = await fetch(`/api/archive/day?day=${encodeURIComponent(day)}`, {cache: 'no-store'});
     const body = await response.json();
+    if (request !== dayRequest) return;
     if (!response.ok) throw new Error(body.error || 'Archive read failed.');
     archiveData = body;
     el('archive-result').hidden = false;
     el('archive-raw').textContent = JSON.stringify(body, null, 2);
     renderRich(body);
     setArchiveView(false);
-    el('message').textContent = body.found ? `Loaded local archive for ${day}.` : `No archive exists for ${day}.`;
   } catch (error) {
-    el('message').textContent = error.message;
+    if (request === dayRequest) el('message').textContent = error.message;
   }
 }
-
-const today = localIsoDate();
-for (const input of document.querySelectorAll('input[type="date"]')) input.max = today;
-el('range-end').value = today;
-el('archive-date').value = today;
 
 for (const name of ['start', 'cancel', 'sync']) el(name).onclick = () => action(name);
 el('finish').onclick = () => action('finish', {username: el('username').value.trim()});
@@ -282,7 +482,7 @@ el('range-start').onchange = updateRangeCount;
 el('range-end').onchange = updateRangeCount;
 el('archive-form').onsubmit = event => {
   event.preventDefault();
-  loadArchive(el('archive-date').value);
+  selectDay(el('archive-date').value);
 };
 el('show-rich').onclick = () => setArchiveView(false);
 el('show-raw').onclick = () => setArchiveView(true);
@@ -296,5 +496,7 @@ el('copy-json').onclick = async () => {
   }
 };
 
+updateMutatingState();
+navigate();
 refresh();
 setInterval(refresh, 2500);

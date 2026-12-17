@@ -5,17 +5,27 @@ Home Assistant and other integrations. The service retains its MCP interface
 for compatible clients and originated from
 [Mason-Levyy/myfitnesspal-mcp](https://github.com/Mason-Levyy/myfitnesspal-mcp).
 
+### Local Sync dashboard
+
+The setup header shows connection status, the most recent successful fetch and the current operation. Use **Sync today** to request a fresh fetch. **Connect account** or **Reconnect** opens the desktop-session form when sign-in is needed.
+
+- **Overview** shows the current month and recent activity. Green dates with a dot have saved nutrition, including zero totals. Uncolored dates have no saved nutrition. Future dates are disabled. The outline marks the selected date.
+- **Archive** opens the selected day in rich or JSON view. The calendar uses server dates and reads account-local nutrition only. A weight-only record or failed attempt does not count as a saved nutrition day. A marked date can have partial data. Inspect the day for completeness.
+- **Sync jobs** offers backfill, inclusive ranges, progress and cancellation. Selecting **Sync this date** for a gap queues just that date. Check the job result before retrying.
+- **Activity** lists the latest events first.
+- **Settings** contains desktop import, embedded sign-in, diary username repair and confirmed disconnect.
+
 ### Diary username correction
 
 When MyFitnessPal's profile lookup fails, an email-address fallback can route diary reads to the wrong page. An explicitly verified username can be pinned with `scripts/set-diary-username.py` inside the app container. The script checks the saved authenticated principal against the archive binding and writes only `diary-username.json` in that account's data directory. The client checks that binding on every routed diary request. Credentials and archive identity are not renamed or migrated; friend-diary requests are unaffected. Remove that routing file to revert the override. Do not infer a username from an email address.
 
-On the administrator-authenticated HTTPS setup page, use **Diary username repair** after connecting MyFitnessPal. Enter the exact username verified on your MyFitnessPal profile, then confirm. The app checks a fresh session's principal against the saved principal and archive binding before writing the account-local routing hint. A missing session or different principal prevents the repair; reconnect the correct account first. The repair does not change the saved login name, cookie, archive path, or archive account identity. The existing script remains available for local maintenance.
+On the administrator-authenticated HTTPS setup page, open **Settings → Diary username repair** after connecting MyFitnessPal. Enter the exact username verified on your MyFitnessPal profile, then confirm. The app checks a fresh session's principal against the saved principal and archive binding before writing the account-local routing hint. A missing session or different principal prevents the repair; reconnect the correct account first. The repair does not change the saved login name, cookie, archive path, or archive account identity. The existing script remains available for local maintenance.
 
 The setup administrator password protects the local setup page. It is distinct from MyFitnessPal sign-in credentials and the MyFitnessPal session cookie. The cookie grants account access and belongs only in the setup connection form when using manual import; do not put it in the administrator password prompt. Diary username repair changes neither credential. If the account mismatch warning appears, verify which MyFitnessPal account is signed in before retrying; do not rename or migrate an archive to bypass the check.
 
 ### Setup activity panel (LAN deployment)
 
-The setup page shows the latest 100 timestamped activity messages and refreshes every 2.5 seconds. Messages cover queue acceptance/rejection, authentication, cache checks, upstream fetches, retries, and completion/incomplete results. This is a sanitized in-memory activity feed, not a shell console; it clears on app restart and never includes tokens or diary contents. `Ready` means idle, not proof of valid authentication or complete nutrition.
+The setup page shows the latest 100 timestamped activity messages and refreshes every 2.5 seconds. Messages cover queue acceptance/rejection, authentication, cache checks, upstream fetches, retries, and completion/incomplete results. This is a sanitized in-memory activity feed, not a shell console; it clears on app restart and never includes tokens or diary contents.
 
 The setup page's **Sync today** requests a fresh fetch rather than reusing the 15-minute cache. Rejected requests explain why. A successful cookie import closes any old local browser lease. Missing nutrition totals/targets or a failed fetch returning stale cache produce **Sync incomplete**, not a successful completion message. The existing MCP read freshness policy is unchanged.
 
