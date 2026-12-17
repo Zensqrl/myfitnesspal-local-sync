@@ -17,8 +17,9 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 ## December 17 live acceptance and empty-diary correction
 
 - Owner completed the revised desktop import. Setup reported Connected, the import token field cleared, and the serialized worker reported a real session renewal saved at 2:45 p.m. EST. The authenticated HA card could queue today's source refresh. The current-day sync failed with sanitized `IncompleteNutritionData` metadata, and the prior archive remained intact.
-- The archive viewer opened a complete historical day in both rich and raw views. A one-date cached range completed with one skipped and zero failures. The one-date forced range then refreshed the historical date and completed its measurement request. A three-date backfill accepted cooperative cancellation, completed its first attempt, reported one failed date and stopped before processing the other two. The invalid-email diary route input was rejected locally. Positive route-save and mobile acceptance remain open.
-- The signed-in source diary showed today's explicit zero-valued Totals row, valid daily-goal row, and no food entries. The pinned library computes totals by summing entries, leaving an empty dictionary in this legitimate case. The fix branch reads explicit zeros and validates goals within the same fetched own-diary document, preserving strict failure behavior for missing, ambiguous or malformed data and ordinary populated-diary aggregation. The correction is local pending a separately approved app-only update.
+- The archive viewer opened a complete historical day in both rich and raw views on desktop and an emulated 390-pixel viewport. A one-date cached range completed with one skipped and zero failures, and forced one- and two-date inclusive ranges refreshed all selected dates with no failures. A three-date backfill accepted cooperative cancellation, completed its first attempt, reported one failed date and stopped before processing the other two. The invalid-email diary route input was rejected locally, and the verified own-profile route save passed with the connected account and historical archive accessible afterward.
+- The signed-in source diary showed today's explicit zero-valued Totals row, valid daily-goal row, and no food entries. The pinned library computes totals by summing entries, leaving an empty dictionary in this legitimate case. The correction reads explicit zeros and validates goals within the same fetched own-diary document, preserving strict failure behavior for missing, ambiguous or malformed data and ordinary populated-diary aggregation. The original candidate later passed a scheduled source fetch when the day contained entries. The sealed hotfix at `5e1d0486e6c357189df656fd9460cb965aebc1e0` passed 233 Python tests, seven card tests and an exact-image isolated empty-day persistence/stale-cache check.
+- The approved app-only hotfix was deployed at 3:14 p.m. EST. Its protected timestamped backup is `/opt/myfitnesspal-mcp/backups/20261217T201336Z`, with the prior image, durable override and original writer state in `backups/rollout-5e1d0486e6c3`. The running image `myfitnesspal-mcp-app:labtop-5e1d0486e6c3` matches its sealed identity. The app/browser were healthy, the browser/gateway identities and protected routes worked, the reconnected session survived restart with another live renewal, and a fresh upstream fetch produced HA PASS at 3:15:53 p.m. Maintenance Mode was verified OFF at 3:16:07 p.m. Live genuine empty-day validation and local-midnight acceptance remain open.
 
 ## December 9 session and setup candidate
 
@@ -54,11 +55,9 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 
 ## Remaining coding, testing and deployment
 
-1. Live-test a small cached range (skip), a small forced range, backfill progress/cancellation, and both viewer tabs. Confirm the deployed UI from desktop and mobile.
-2. Verify the saved session, archive and diary route after the next agreed recovery test.
-3. Test token renewal/expiry and reconnect end to end, including live import/lease cleanup. Verify scheduled refresh across a day boundary and recovery from stale/error states.
-4. Validate setup diary-username correction on the approved candidate.
-5. Preserve the verified Labtop backup and rollback checkpoint. Publish the feature after acceptance and separate authorization.
+1. Verify a genuinely empty source day archives explicit zero totals with valid goals and HA PASS on the deployed hotfix. The owner reported clearing today's diary; the 3:18 p.m. EST server fetch and signed-in web source still had entries, and HA remained PASS. Repeat after the upstream removal is reflected.
+2. Verify scheduled refresh across local midnight and end-to-end saved-session continuity after an agreed Ubuntu recovery check. The live app restart, automatic renewal, manual reconnect, archive preservation and route repair have passed.
+3. Preserve both verified Labtop backup and rollback checkpoints. Publish the feature after the remaining acceptance and separate authorization.
 
 ## Deferred / optional
 
@@ -67,7 +66,7 @@ Provide locally cached nutrition to Home Assistant. On December 9, the repaired 
 
 ## Actions needed from user
 
-- Confirm the deployed setup page and complete desktop-session reconnect if required. Verify the HA Nutrition Test reads complete, fresh data after reconnect.
+- Confirm a real empty source day for the final zero-total acceptance, or observe it after the next local day boundary. Coordinate any deliberate Ubuntu recovery retest and eventual publication approval.
 
 ## Maintenance
 
