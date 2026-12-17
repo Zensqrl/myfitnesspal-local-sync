@@ -1,4 +1,4 @@
-// v0.1.1: same-origin, authenticated HA -> MCP integration -> local archive.
+// v0.1.2: same-origin, authenticated HA -> MCP integration -> local archive.
 // No credentials, diary entries, or nutrition snapshots are persisted.
 export function unpack(value) {
   for (let i = 0; i < 8; i++) {
@@ -22,6 +22,15 @@ export function localDay(zone, now = new Date()) {
   }).formatToParts(now);
   const part = name => parts.find(p => p.type === name).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function archiveToolName(tools = []) {
+  const expected = 'fitness_get_day';
+  const names = tools.map(tool => tool?.name).filter(name => typeof name === 'string');
+  if (names.includes(expected)) return expected;
+  const matches = names.filter(name => name.endsWith(`__${expected}`));
+  if (matches.length === 1) return matches[0];
+  throw new Error('Archive tool missing or ambiguous');
 }
 
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -81,9 +90,9 @@ export class MfpAcceptanceCard extends (globalThis.HTMLElement || class {}) {
       if (!this._hass.user?.is_admin) throw new Error('Sign in with an HA administrator account');
       const zone = this._hass.config.time_zone;
       const requested = localDay(zone);
-      const tools = await this.rpc('tools/list', {});
-      if (!tools.tools?.some(t => t.name === 'fitness_get_day')) throw new Error('Archive tool not found');
-      const data = await this.rpc('tools/call', {name:'fitness_get_day', arguments:{day:requested}});
+      const {tools} = await this.rpc('tools/list', {});
+      const name = archiveToolName(tools);
+      const data = await this.rpc('tools/call', {name, arguments:{day:requested}});
       // Discard food entries/notes immediately: this card needs aggregates only.
       this.data = {status:data.status, stale:data.stale, retrieved_at:data.retrieved_at,
         refresh_queued:data.refresh_queued, day:data.day,
@@ -108,7 +117,7 @@ export class MfpAcceptanceCard extends (globalThis.HTMLElement || class {}) {
       button{font:inherit;min-height:44px;padding:8px 16px;border-radius:8px;
         background:var(--primary-color);color:var(--text-primary-color);border:0;cursor:pointer}
       @media(max-width:420px){ha-card{padding:12px}table{font-size:.82rem}th,td{padding:10px 3px}}
-    </style><ha-card><h2>Nutrition · live read test (v0.1.1)</h2>
+    </style><ha-card><h2>Nutrition · live read test (v0.1.2)</h2>
       <p class="status" role="status"></p><div class="details"></div>
       <button>Read latest archive</button>
       <p><small>Dashboard → Home Assistant → MyFitnessPal MCP → SQLite archive.<br>

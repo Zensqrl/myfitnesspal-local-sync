@@ -1,6 +1,8 @@
 # Nutrition acceptance view
 
-Card version: 0.1.1 (unreleased). Source: `mfp-acceptance-card.mjs`.
+Card version: 0.1.2. Source: `mfp-acceptance-card.mjs`.
+
+2026-12-09: use the archive tool name advertised by Home Assistant. Older integrations may return `fitness_get_day`; newer integrations can namespace it, for example `myfitnesspal-archive__fitness_get_day`. The card accepts a unique namespaced match and sends the exact advertised name.
 
 2026-09-20: deployed the explicit JSON Accept header fix and HTTP-status diagnostics to the existing module resource. Deployment reads source as UTF-8 and escapes non-ASCII characters as JavaScript Unicode escapes, preventing encoding corruption in the inline resource. Six card tests and 154 Python tests pass. Reload the HA frontend to replace the already registered custom element; the heading should show v0.1.1. Live acceptance still requires a successful read.
 

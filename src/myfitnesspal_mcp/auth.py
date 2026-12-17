@@ -134,6 +134,25 @@ def save_cookies(cookies: dict[str, str], username: str | None = None) -> None:
     _atomic_write(config.cookies_path(), json.dumps(saved, indent=2) + "\n")
 
 
+def save_renewed_cookies(
+    username: str, previous: dict[str, str], renewed: dict[str, str]
+) -> bool:
+    """Save a renewal only while the serialized web worker's login is current."""
+    saved = _read_saved()
+    if (
+        config.cookie_env()
+        or config.username_env()
+        or saved.get("username") != username
+        or saved.get("cookies") != previous
+    ):
+        return False
+    if renewed != previous:
+        saved["cookies"] = dict(renewed)
+        _validate_saved(saved)
+        _atomic_write(config.cookies_path(), json.dumps(saved, indent=2) + "\n")
+    return True
+
+
 def read_cookie_paste() -> str:
     if sys.stdin.isatty():
         return getpass.getpass("Paste cookie (input hidden): ")

@@ -9,19 +9,42 @@ for compatible clients and originated from
 
 When MyFitnessPal's profile lookup fails, an email-address fallback can route diary reads to the wrong page. An explicitly verified username can be pinned with `scripts/set-diary-username.py` inside the app container. The script checks the saved authenticated principal against the archive binding and writes only `diary-username.json` in that account's data directory. The client checks that binding on every routed diary request. Credentials and archive identity are not renamed or migrated; friend-diary requests are unaffected. Remove that routing file to revert the override. Do not infer a username from an email address.
 
+On the administrator-authenticated HTTPS setup page, use **Diary username repair** after connecting MyFitnessPal. Enter the exact username verified on your MyFitnessPal profile, then confirm. The app checks a fresh session's principal against the saved principal and archive binding before writing the account-local routing hint. A missing session or different principal prevents the repair; reconnect the correct account first. The repair does not change the saved login name, cookie, archive path, or archive account identity. The existing script remains available for local maintenance.
+
+The setup administrator password protects the local setup page. It is distinct from MyFitnessPal sign-in credentials and the MyFitnessPal session cookie. The cookie grants account access and belongs only in the setup connection form when using manual import; do not put it in the administrator password prompt. Diary username repair changes neither credential. If the account mismatch warning appears, verify which MyFitnessPal account is signed in before retrying; do not rename or migrate an archive to bypass the check.
+
 ### Setup activity panel (LAN deployment)
 
 The setup page shows the latest 100 timestamped activity messages and refreshes every 2.5 seconds. Messages cover queue acceptance/rejection, authentication, cache checks, upstream fetches, retries, and completion/incomplete results. This is a sanitized in-memory activity feed, not a shell console; it clears on app restart and never includes tokens or diary contents. `Ready` means idle, not proof of valid authentication or complete nutrition.
 
 The setup page's **Sync today** requests a fresh fetch rather than reusing the 15-minute cache. Rejected requests explain why. A successful cookie import closes any old local browser lease. Missing nutrition totals/targets or a failed fetch returning stale cache produce **Sync incomplete**, not a successful completion message. The existing MCP read freshness policy is unchanged.
 
-For an app-only Ubuntu update after transferring source into `/opt/myfitnesspal-mcp/app`, run `scripts/update-app.py` with Python 3. It rebuilds/recreates only the app and rolls back the image if health verification fails; browser/gateway and persistent mounts are retained.
+An empty own diary can be archived with zero totals when MyFitnessPal explicitly reports those zeros and valid daily goals in its diary table. A missing or malformed totals or goals row remains incomplete.
+
+Labtop app-only updates use the pinned-image rollout and rollback procedure recorded in [projectStatus.md](projectStatus.md). The existing `scripts/update-app.py` helper rebuilds from the source under `/opt/myfitnesspal-mcp/app`. Check the effective Compose settings and recovery artifacts before using that helper for a deployment.
+
+For a pinned rollout with private-state rollback, use the verified deployment
+inputs and follow the [backup and restore runbook](docs/backup-restore.md).
+
+### Setup archive utilities
+
+The authenticated HTTPS setup page includes three local archive utilities:
+
+- **Backfill from a date** synchronizes every date from the selected start through the server's current date.
+- **Sync a date range** synchronizes both selected endpoints and every date between them.
+- **Archive day viewer** reads one canonical database record without contacting MyFitnessPal and renders the same response as rich text or formatted JSON.
+
+Historical synchronization skips dates whose `nutrition_diary` component is already marked complete. Selecting **Force resync completed dates** retrieves every requested date. Each successful date commits independently, non-authentication failures do not erase older cached data, and rerunning a partially completed job resumes by skipping successes. An authentication failure stops the range and requires reconnection. Weight measurements are fetched once per range when at least one diary date is refreshed (or when force is selected).
+
+Only one upstream operation runs at a time. Progress reports processed, refreshed, skipped and failed counts. **Cancel after current date** stops between requests; it does not interrupt or roll back the date already in flight. Large or forced ranges require browser confirmation and still use the shared upstream rate limiter.
+
+The archive viewer returns the current canonical day record plus sanitized sync metadata. It does not expose credential data, account-binding metadata, internal hashes or every stored raw snapshot. Food names and notes are shown because this is an administrator-authenticated archive view; browser code inserts them as text, never HTML.
 
 Connect MyFitnessPal to Claude or any MCP client. Log meals by talking, search
 the food database with macros, track trends, and export nutrition history from
 your real MyFitnessPal diary.
 
-Published on PyPI as [`mfp-mcp`](https://pypi.org/project/mfp-mcp/).
+The upstream MCP package is published on PyPI as [`mfp-mcp`](https://pypi.org/project/mfp-mcp/).
 
 <!-- mcp-name: io.github.Mason-Levyy/mfp-mcp -->
 
@@ -145,13 +168,16 @@ with a 480×900 portrait viewport, mobile user agent and touch support. On a pho
 use the noVNC keyboard control if tapping a field does not open your keyboard.
 After a browser-container update, cancel any old session and reconnect.
 
-Open the setup page, click **Connect / reconnect**, sign into the actual
-MyFitnessPal site, and click **Finish connecting**. Complete MFA or challenges
-yourself. Browser sessions expire after 15 minutes. If a profile lookup fails,
-you can supply your MyFitnessPal username; reconnecting an existing archive
-with an unverified account identity is deliberately rejected.
+On the setup page, use **Reconnect with a desktop session** to import your
+session from your regular MyFitnessPal browser. The form shows where to find
+the token and accepts your profile username when profile lookup needs it.
+To use the embedded browser, select **Open embedded browser**, sign in, then
+select **Finish embedded sign-in**. Browser sessions expire after 15 minutes.
+The app verifies the account identity before reconnecting an existing archive.
 
-Cookie paste remains a fallback if MyFitnessPal rejects the server browser.
+During sync, the app checks renewal for the bound account and saves eligible
+cookies reissued by MyFitnessPal. Setup and `fitness_connection_status()`
+report the latest attempt and whether renewal was confirmed and saved.
 Passwords, session cookies and browser profiles are never sent to Home
 Assistant. Do not set `MFP_COOKIE` or `MFP_USERNAME` on the web service: saved
 credentials are its source of truth.
@@ -196,7 +222,7 @@ and [2026.9.2 client implementation](https://github.com/home-assistant/core/blob
 | Browser-deployment tool | Behavior |
 | --- | --- |
 | `fitness_get_day(day)` | Returns the local day's nutrition, diary, notes and feel entry, retrieval timestamp, staleness and whether refresh was queued |
-| `fitness_connection_status()` | Connection, reconnect requirement and background job status; no credentials |
+| `fitness_connection_status()` | Connection, reconnect requirement, latest renewal attempt and background job status |
 | `fitness_sync_today()` | Queues today's sync and returns immediately |
 
 The web deployment deliberately does not expose live food search or diary
