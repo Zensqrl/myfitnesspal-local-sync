@@ -8,9 +8,13 @@ Readiness: IN_PROGRESS
 
 Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. The remaining v0.1 checks are scheduled refresh across local midnight and end-to-end Ubuntu reboot recovery, followed by authorized source publication.
 
-## December 17 Local Sync dashboard candidate
+## December 17 Local Sync dashboard deployment
 
-The local dashboard branch adds five tabs and a persistent status header. The setup-only monthly coverage query reads saved daily nutrition, including zeros, from the account archive. Date selection supports local inspection and a one-day gap sync. The browser uses the server date for rollover. The deployed baseline is still `5e1d048`. The dashboard requires an approved app rollout and live acceptance.
+The dashboard adds five tabs and a persistent status header. The setup-only monthly coverage query reads saved daily nutrition, including zeros, from the account archive. Date selection supports local inspection and a one-day gap sync. The browser uses the server date for rollover. Labtop deployed `568688d62aa71599d34e19b17a63613dee790e19` after verifying a protected backup and retaining the earlier `5e1d048` image and original state. App and browser health, gateway isolation and internal MCP passed. See `home-infrastructure/docs/myfitnesspal/labtop-dashboard-rollout.md` for the exact procedure and checkpoint.
+
+The authenticated setup showed Connected. All five tabs, previous month, Today, a missing date with a sync action, a saved date with numeric totals and goals, and raw JSON passed in Edge. The calendar displayed distinct green and transparent backgrounds without horizontal overflow at 1676 and 390 pixels. Edge required the approved site-specific private CA exception, also observed before deployment. No system trust setting changed.
+
+At 6:59:36 p.m. EST the stale record correctly returned INCOMPLETE and HA queued a refresh. The saved session fetched a fresh record at 7:00:01 and the Nutrition Test returned PASS at 7:00:03. No rollback was required. The controller verified Maintenance Mode OFF at 7:00:11. Natural midnight, full host recovery and publication remain separate.
 
 Local validation passed 240 Python tests on macOS with three Linux-only skips, seven HA card tests and Chromium checks at 1280, 390 and 320 pixels. Synthetic browser checks exercised all tabs, saved zeros, missing-day sync, month navigation, rich and JSON views, reconnect and token clearing. Preserve the separate midnight, full boot and publication checks.
 
