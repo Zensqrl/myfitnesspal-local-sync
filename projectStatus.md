@@ -2,13 +2,15 @@
 
 Last updated: 2026-12-18 (America/New_York)
 Repository: https://github.com/Zensqrl/myfitnesspal-local-sync
-Readiness: Live v0.1 acceptance passed. See the hosted checks for the published source.
+Readiness: READY for the v0.1 administrator archive workflow.
 
 ## Goal and status
 
 Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. Day-boundary synchronization passed on December 18. Full Ubuntu recovery passed. The owner authorized source publication (SH-34) on December 18.
 
 ## December 18 publication and private HTTPS
+
+[Published source 75c0985](https://github.com/Zensqrl/myfitnesspal-local-sync/commit/75c0985197250688e9beeb559ae804102ecb92d4) reached main on December 18. [Hosted CI](https://github.com/Zensqrl/myfitnesspal-local-sync/actions/runs/50353736706) passed Python 3.10, Python 3.13 and version consistency. No package release, version bump or redeployment was part of this publication.
 
 The deployment runs application revision `568688d62aa71599d34e19b17a63613dee790e19`. The integrated source at `ec2340c` differs from that revision only in this handoff. It includes archive tools, setup and calendar changes, desktop reconnect, session renewal, empty-diary handling, backup improvements and the HA card correction. The older adaptive-cache experiment remains on its separate branch.
 
