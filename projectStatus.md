@@ -6,7 +6,13 @@ Readiness: IN_PROGRESS
 
 ## Goal and status
 
-Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. Day-boundary synchronization passed on December 18. Full Ubuntu recovery (SH-31) and separately authorized publication (SH-34) remain.
+Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. Day-boundary synchronization passed on December 18. Full Ubuntu recovery passed. Source publication (SH-34) awaits separate approval.
+
+## December 18 Ubuntu recovery · SH-31 passed
+
+On December 18, 2026 (EST), the approved reboot produced a new Ubuntu boot ID at 10:41:36. Maintenance Mode was verified OFF at 10:41:53. Local Sync retained the saved session, the full December coverage set and the previous day's completion and retrieval timestamp. The startup scheduler queued today and yesterday at 10:41:51. Renewal was unconfirmed at 10:42:14, so the app retained its saved credentials. The existing session and diary route worked. The app archived fresh source data at 10:42:47 and completed at 10:42:59. At 10:43:11 the authenticated HA Nutrition Test returned PASS for December 18 with that exact timestamp and all numeric totals and targets. No refresh was queued by HA. No manual sync, reconnect or service repair was needed.
+
+See `home-infrastructure/docs/myfitnesspal/labtop-reboot-recovery.md` for host and service checks.
 
 ## December 18 day-boundary check
 
@@ -22,7 +28,7 @@ The authenticated setup showed Connected. All five tabs, previous month, Today, 
 
 At 6:59:36 p.m. EST the stale record correctly returned INCOMPLETE and HA queued a refresh. The saved session fetched a fresh record at 7:00:01 and the Nutrition Test returned PASS at 7:00:03. No rollback was required. The controller verified Maintenance Mode OFF at 7:00:11. The December 18 section records subsequent rollover acceptance.
 
-Local validation passed 240 Python tests on macOS with three Linux-only skips, seven HA card tests and Chromium checks at 1280, 390 and 320 pixels. Synthetic browser checks exercised all tabs, saved zeros, missing-day sync, month navigation, rich and JSON views, reconnect and token clearing. Full boot and publication remain separate.
+Local validation passed 240 Python tests on macOS with three Linux-only skips, seven HA card tests and Chromium checks at 1280, 390 and 320 pixels. Synthetic browser checks exercised all tabs, saved zeros, missing-day sync, month navigation, rich and JSON views, reconnect and token clearing. The later boot test is recorded above.
 
 ## December 17 initial integrated deployment
 
@@ -46,7 +52,7 @@ The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive 
 - The reconnect form puts the profile username, masked token and import action together. The desktop import and embedded browser controls passed synthetic Chromium checks.
 - The Labtop sync worker adapts [upstream session renewal](https://github.com/Mason-Levyy/myfitnesspal-mcp/pull/50). It captures eligible cookies reissued during account validation and periodically attempts renewal for the bound principal. It keeps saved credentials on unconfirmed renewal, rejects a superseded credential snapshot and reports the result in setup. These changes are deployed in the December 17 candidate.
 - The recovered backup passed a disposable app, Playwright and Caddy restore and state rollback. The approved rollout can hold both writers stopped after the private backup, retain their exact original state and run the candidate against verified copies. See the [backup and restore runbook](docs/backup-restore.md).
-- Historical Labtop image provenance, the original missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). The current hotfix uses a durable override. Live automatic renewal and app-restart session persistence passed on December 17. The Ubuntu reboot check remains open.
+- Historical Labtop image provenance, the original missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). The current hotfix uses a durable override. Live automatic renewal and app-restart session persistence passed on December 17. The December 18 check verified full reboot recovery.
 
 ## September delivery evidence
 
@@ -63,7 +69,7 @@ The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive 
 - Setup archive utilities: historical backfill through today, inclusive date-range sync, complete-cache skipping, explicit force refresh, progress and cooperative cancellation, plus rich and raw cached-day views. Incomplete upstream nutrition cannot replace a valid cached day.
 - Principal-bound diary username correction without renaming credentials/archive identity. Account mismatch fails closed.
 - Codex Nutrition Test reads through HA MCP; all eight previous views preserved. Header/encoding defects fixed; live PASS user-confirmed.
-- The Labtop inventory confirmed the installed, active recovery timer and container recovery after boot. An end-to-end post-boot session and archive check remains open.
+- The Labtop inventory confirmed the installed, active recovery timer and container recovery after boot. The subsequent end-to-end test passed on December 18.
 
 ## HA / API / data contract
 
@@ -75,8 +81,8 @@ The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive 
 
 ## Remaining coding, testing and deployment
 
-1. Verify saved-session and archive continuity after a full Ubuntu boot using the SH-31 plan in `home-infrastructure/docs/myfitnesspal/labtop-reboot-recovery.md`. The live app restart, automatic renewal, manual reconnect, archive preservation, route repair and genuine empty-day acceptance have passed.
-2. Preserve both verified Labtop backup and rollback checkpoints. The local publication-review branch combines verified GitHub main `debd33ff5e822316bcbbf613bdcbd4737d1a0fd9` with the accepted deployment branch `fix/explicit-empty-diary-totals` at `7d2de8146043ee8ce433e61448879fbba40c4ec3`. The release review includes the deployed implementation and current CI dependency fix. Actual source publication follows the remaining acceptance and separate authorization under [SH-34](https://app.todoist.com/app/task/6hc4cVFgQJxvrrGM).
+1. Review `feature/local-sync-dashboard` against the current remote main and deployed `568688d`. Keep the verified backup and rollback checkpoints.
+2. Obtain separate authorization for the exact [SH-34](https://app.todoist.com/app/task/6hc4cVFgQJxvrrGM) publication, then verify hosted CI and record the released revision.
 
 Local publication-review validation on December 17 passed 233 Python tests each on Python 3.13 and Python 3.10.20 for macOS. The three Linux-only checkpoint tests skipped there all passed separately in the exact deployed amd64 image with networking disabled and disposable synthetic state. Seven dashboard tests, setup JavaScript and deployment shell syntax, and version consistency also passed. That earlier review tree matched the then-deployed commit `5e1d0486e6c357189df656fd9460cb965aebc1e0` except for README, project-status documentation, and the corrected CI dependency command. Hosted CI of the integrated revision remains pending publication approval.
 
@@ -87,7 +93,7 @@ Local publication-review validation on December 17 passed 233 Python tests each 
 
 ## Actions needed from user
 
-- Confirm a physical console recovery route and approve one controlled Labtop reboot when downtime is acceptable. Publication requires separate approval.
+- Review the exact publication scope before authorizing a merge or push.
 
 ## Maintenance
 
