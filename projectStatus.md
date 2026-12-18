@@ -2,11 +2,17 @@
 
 Last updated: 2026-12-18 (America/New_York)
 Repository: https://github.com/Zensqrl/myfitnesspal-local-sync
-Readiness: IN_PROGRESS
+Readiness: Live v0.1 acceptance passed. See the hosted checks for the published source.
 
 ## Goal and status
 
-Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. Day-boundary synchronization passed on December 18. Full Ubuntu recovery passed. Source publication (SH-34) awaits separate approval.
+Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. Day-boundary synchronization passed on December 18. Full Ubuntu recovery passed. The owner authorized source publication (SH-34) on December 18.
+
+## December 18 publication and private HTTPS
+
+The deployment runs application revision `568688d62aa71599d34e19b17a63613dee790e19`. The integrated source at `ec2340c` differs from that revision only in this handoff. It includes archive tools, setup and calendar changes, desktop reconnect, session renewal, empty-diary handling, backup improvements and the HA card correction. The older adaptive-cache experiment remains on its separate branch.
+
+Private HTTPS and the long-name redirect passed certificate and routing checks. The owner confirmed administrator sign-in and calendar access. The authenticated HA Nutrition Test returned PASS after refreshing stale data. Deployment-specific addresses and recovery instructions remain in the private infrastructure runbook.
 
 ## December 18 Ubuntu recovery · SH-31 passed
 
@@ -79,21 +85,14 @@ The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive 
 - Verified fields: calorie totals/targets (kcal), protein/carbohydrate/fat totals/targets (g), HA-local date and source freshness. Units are declared archive mappings. PASS requires current-day/non-stale data with source timestamp within 15 minutes.
 - The Huzband Dashboard's Nutrition Test uses HA's authenticated per-API MCP route and requires an administrator. Non-admin consumption needs separate design and authorization.
 
-## Remaining coding, testing and deployment
+## Source verification
 
-1. Review `feature/local-sync-dashboard` against the current remote main and deployed `568688d`. Keep the verified backup and rollback checkpoints.
-2. Obtain separate authorization for the exact [SH-34](https://app.todoist.com/app/task/6hc4cVFgQJxvrrGM) publication, then verify hosted CI and record the released revision.
-
-Local publication-review validation on December 17 passed 233 Python tests each on Python 3.13 and Python 3.10.20 for macOS. The three Linux-only checkpoint tests skipped there all passed separately in the exact deployed amd64 image with networking disabled and disposable synthetic state. Seven dashboard tests, setup JavaScript and deployment shell syntax, and version consistency also passed. That earlier review tree matched the then-deployed commit `5e1d0486e6c357189df656fd9460cb965aebc1e0` except for README, project-status documentation, and the corrected CI dependency command. Hosted CI of the integrated revision remains pending publication approval.
+The December 18 review found that the integrated branch contains the previous main revision `debd33f`. Local validation passed 240 Python tests with three Linux-only skips on macOS, seven dashboard tests and JavaScript syntax checks. See [GitHub Actions for main](https://github.com/Zensqrl/myfitnesspal-local-sync/actions/workflows/ci.yml?query=branch%3Amain) for hosted Python 3.10 and 3.13 tests and version consistency. This source update leaves the package version and running deployment unchanged.
 
 ## Deferred / optional
 
-- Browser-only Cloudflare login if manual token import is acceptable for v0.1; otherwise it remains a scope blocker.
+- Desktop-session import is the verified reconnect path. Browser-only Cloudflare login remains an optional design decision.
 - Polished production nutrition view, non-admin access, historical charts, MQTT/native sensors and broader web-mode tools. Not required for the completed MCP read contract.
-
-## Actions needed from user
-
-- Review the exact publication scope before authorizing a merge or push.
 
 ## Maintenance
 
