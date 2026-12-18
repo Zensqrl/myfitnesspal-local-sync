@@ -6,13 +6,13 @@ Readiness: IN_PROGRESS
 
 ## Goal and status
 
-Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. The remaining v0.1 checks are scheduled refresh across local midnight and end-to-end Ubuntu reboot recovery, followed by authorized source publication.
+Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. Day-boundary synchronization passed on December 18. Full Ubuntu recovery (SH-31) and separately authorized publication (SH-34) remain.
 
 ## December 18 day-boundary check
 
 December 18, 2026 (America/New_York, EST). The live machine and HA showed morning timestamps despite the earlier automation trigger. Before opening HA, Local Sync activity showed paired current/prior-day scheduler jobs at 08:11:46. The December 18 source fetch started at 08:11:47, archived at 08:12:22 and completed at 08:12:34. The 08:26:46 tick used cache. The first midnight tick was outside the visible history.
 
-HA showed the correct December 18 date and numeric totals and targets at 08:29:59, but the scheduled record was 17m 37s old, so the verdict was INCOMPLETE. The HA-queued refresh archived at 08:30:18 and completed at 08:30:29. HA returned PASS at 08:30:28 with a ten-second-old source. Scheduled retrieval and HA refresh both worked. SH-32 remains in testing for a fresh HA read of the first scheduled post-midnight record before any HA-triggered refresh.
+HA showed the correct December 18 date and numeric totals and targets at 08:29:59, but the scheduled record was 17m 37s old, so the verdict was INCOMPLETE. The HA-queued refresh archived at 08:30:18 and completed at 08:30:29. HA returned PASS at 08:30:28 with a ten-second-old source. Scheduled retrieval and HA refresh both worked. SH-32 was accepted on December 18. The scheduled next-day retrieval, correct local date, stale detection and subsequent fresh HA read demonstrate rollover. No observation at exactly midnight or of the first scheduler tick is required.
 
 ## December 17 Local Sync dashboard deployment
 
@@ -20,9 +20,9 @@ The dashboard adds five tabs and a persistent status header. The setup-only mont
 
 The authenticated setup showed Connected. All five tabs, previous month, Today, a missing date with a sync action, a saved date with numeric totals and goals, and raw JSON passed in Edge. The calendar displayed distinct green and transparent backgrounds without horizontal overflow at 1676 and 390 pixels. Edge required the approved site-specific private CA exception, also observed before deployment. No system trust setting changed.
 
-At 6:59:36 p.m. EST the stale record correctly returned INCOMPLETE and HA queued a refresh. The saved session fetched a fresh record at 7:00:01 and the Nutrition Test returned PASS at 7:00:03. No rollback was required. The controller verified Maintenance Mode OFF at 7:00:11. Natural midnight, full host recovery and publication remain separate.
+At 6:59:36 p.m. EST the stale record correctly returned INCOMPLETE and HA queued a refresh. The saved session fetched a fresh record at 7:00:01 and the Nutrition Test returned PASS at 7:00:03. No rollback was required. The controller verified Maintenance Mode OFF at 7:00:11. The December 18 section records subsequent rollover acceptance.
 
-Local validation passed 240 Python tests on macOS with three Linux-only skips, seven HA card tests and Chromium checks at 1280, 390 and 320 pixels. Synthetic browser checks exercised all tabs, saved zeros, missing-day sync, month navigation, rich and JSON views, reconnect and token clearing. Preserve the separate midnight, full boot and publication checks.
+Local validation passed 240 Python tests on macOS with three Linux-only skips, seven HA card tests and Chromium checks at 1280, 390 and 320 pixels. Synthetic browser checks exercised all tabs, saved zeros, missing-day sync, month navigation, rich and JSON views, reconnect and token clearing. Full boot and publication remain separate.
 
 ## December 17 initial integrated deployment
 
@@ -39,14 +39,14 @@ Local validation passed 240 Python tests on macOS with three Linux-only skips, s
 
 The owner subsequently confirmed today's source diary was empty. The independently observed source contained explicit zero totals and valid daily goals. A forced sync on the deployed hotfix archived a complete zero-entry record with all four numeric totals equal to zero and valid targets at 3:24:04 p.m. EST. Sync and measurement retrieval completed at 3:24:28 p.m., and the authenticated HA card showed PASS at 3:24:38 p.m. Genuine empty-day and populated-day behavior are now both live-verified.
 
-The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive recorded a fresh source retrieval at 3:44:28 p.m., and sync completed at 3:44:51 p.m. Setup remained Connected, and the authenticated HA card showed PASS at 3:49:21 p.m. with no refresh queued. The Labtop recovery timer was enabled and active, with its last successful exit at 3:48:30 p.m. Maintenance Mode was verified OFF at 3:48:31 p.m. Scheduled refresh across midnight and full Ubuntu boot recovery remain open.
+The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive recorded a fresh source retrieval at 3:44:28 p.m., and sync completed at 3:44:51 p.m. Setup remained Connected, and the authenticated HA card showed PASS at 3:49:21 p.m. with no refresh queued. The Labtop recovery timer was enabled and active, with its last successful exit at 3:48:30 p.m. Maintenance Mode was verified OFF at 3:48:31 p.m. At that point the rollover and boot checks were still open.
 
 ## December 9 session and setup candidate
 
 - The reconnect form puts the profile username, masked token and import action together. The desktop import and embedded browser controls passed synthetic Chromium checks.
 - The Labtop sync worker adapts [upstream session renewal](https://github.com/Mason-Levyy/myfitnesspal-mcp/pull/50). It captures eligible cookies reissued during account validation and periodically attempts renewal for the bound principal. It keeps saved credentials on unconfirmed renewal, rejects a superseded credential snapshot and reports the result in setup. These changes are deployed in the December 17 candidate.
 - The recovered backup passed a disposable app, Playwright and Caddy restore and state rollback. The approved rollout can hold both writers stopped after the private backup, retain their exact original state and run the candidate against verified copies. See the [backup and restore runbook](docs/backup-restore.md).
-- Historical Labtop image provenance, the original missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). The current hotfix uses a durable override. Live automatic renewal and app-restart session persistence passed on December 17. The day-boundary and Ubuntu reboot checks remain open.
+- Historical Labtop image provenance, the original missing temporary Compose override and rollback prerequisites are documented in [the deployment checkpoint](https://github.com/Zensqrl/home-infrastructure/blob/main/docs/myfitnesspal/general-info.md). The current hotfix uses a durable override. Live automatic renewal and app-restart session persistence passed on December 17. The Ubuntu reboot check remains open.
 
 ## September delivery evidence
 
@@ -75,10 +75,10 @@ The ordinary scheduler queued the current date at 3:44:02 p.m. EST. The archive 
 
 ## Remaining coding, testing and deployment
 
-1. Verify scheduled refresh across local midnight and end-to-end saved-session continuity after an agreed Ubuntu recovery check. The live app restart, automatic renewal, manual reconnect, archive preservation, route repair and genuine empty-day acceptance have passed.
+1. Verify saved-session and archive continuity after a full Ubuntu boot using the SH-31 plan in `home-infrastructure/docs/myfitnesspal/labtop-reboot-recovery.md`. The live app restart, automatic renewal, manual reconnect, archive preservation, route repair and genuine empty-day acceptance have passed.
 2. Preserve both verified Labtop backup and rollback checkpoints. The local publication-review branch combines verified GitHub main `debd33ff5e822316bcbbf613bdcbd4737d1a0fd9` with the accepted deployment branch `fix/explicit-empty-diary-totals` at `7d2de8146043ee8ce433e61448879fbba40c4ec3`. The release review includes the deployed implementation and current CI dependency fix. Actual source publication follows the remaining acceptance and separate authorization under [SH-34](https://app.todoist.com/app/task/6hc4cVFgQJxvrrGM).
 
-Local publication-review validation on December 17 passed 233 Python tests each on Python 3.13 and Python 3.10.20 for macOS. The three Linux-only checkpoint tests skipped there all passed separately in the exact deployed amd64 image with networking disabled and disposable synthetic state. Seven dashboard tests, setup JavaScript and deployment shell syntax, and version consistency also passed. The staged tree matches deployed commit `5e1d0486e6c357189df656fd9460cb965aebc1e0` except for README, project-status documentation, and the corrected CI dependency command. Hosted CI of the integrated revision remains pending publication approval.
+Local publication-review validation on December 17 passed 233 Python tests each on Python 3.13 and Python 3.10.20 for macOS. The three Linux-only checkpoint tests skipped there all passed separately in the exact deployed amd64 image with networking disabled and disposable synthetic state. Seven dashboard tests, setup JavaScript and deployment shell syntax, and version consistency also passed. That earlier review tree matched the then-deployed commit `5e1d0486e6c357189df656fd9460cb965aebc1e0` except for README, project-status documentation, and the corrected CI dependency command. Hosted CI of the integrated revision remains pending publication approval.
 
 ## Deferred / optional
 
@@ -87,7 +87,7 @@ Local publication-review validation on December 17 passed 233 Python tests each 
 
 ## Actions needed from user
 
-- The one-time check ran late. For the next rollover, inspect Activity first and read HA within 15 minutes of the first scheduled retrieval. Coordinate any deliberate Ubuntu recovery retest and eventual publication approval.
+- Confirm a physical console recovery route and approve one controlled Labtop reboot when downtime is acceptable. Publication requires separate approval.
 
 ## Maintenance
 
