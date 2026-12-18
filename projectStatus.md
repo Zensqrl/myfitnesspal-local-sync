@@ -1,12 +1,18 @@
 # Personal Dashboard v0.1 — MyFitnessPal Local Sync handoff
 
-Last updated: 2026-12-17 (America/New_York)
+Last updated: 2026-12-18 (America/New_York)
 Repository: https://github.com/Zensqrl/myfitnesspal-local-sync
 Readiness: IN_PROGRESS
 
 ## Goal and status
 
 Provide locally cached nutrition to Home Assistant. Live acceptance has passed for archive utilities, diary-username repair, desktop reconnect, automatic renewal, app-restart session continuity, and populated- and empty-day nutrition. The remaining v0.1 checks are scheduled refresh across local midnight and end-to-end Ubuntu reboot recovery, followed by authorized source publication.
+
+## December 18 day-boundary check
+
+December 18, 2026 (America/New_York, EST). The live machine and HA showed morning timestamps despite the earlier automation trigger. Before opening HA, Local Sync activity showed paired current/prior-day scheduler jobs at 08:11:46. The December 18 source fetch started at 08:11:47, archived at 08:12:22 and completed at 08:12:34. The 08:26:46 tick used cache. The first midnight tick was outside the visible history.
+
+HA showed the correct December 18 date and numeric totals and targets at 08:29:59, but the scheduled record was 17m 37s old, so the verdict was INCOMPLETE. The HA-queued refresh archived at 08:30:18 and completed at 08:30:29. HA returned PASS at 08:30:28 with a ten-second-old source. Scheduled retrieval and HA refresh both worked. SH-32 remains in testing for a fresh HA read of the first scheduled post-midnight record before any HA-triggered refresh.
 
 ## December 17 Local Sync dashboard deployment
 
@@ -81,7 +87,7 @@ Local publication-review validation on December 17 passed 233 Python tests each 
 
 ## Actions needed from user
 
-- A one-time local Codex follow-up is scheduled for December 18 at 12:20 a.m. EST for the natural day-boundary acceptance, subject to machine availability. Coordinate any deliberate Ubuntu recovery retest and eventual publication approval.
+- The one-time check ran late. For the next rollover, inspect Activity first and read HA within 15 minutes of the first scheduled retrieval. Coordinate any deliberate Ubuntu recovery retest and eventual publication approval.
 
 ## Maintenance
 
